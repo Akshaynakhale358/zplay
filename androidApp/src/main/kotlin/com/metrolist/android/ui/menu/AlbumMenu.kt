@@ -92,7 +92,7 @@ fun AlbumMenu(
                 },
             onTogglePin = pin.toggle,
             pinMoves = pin.moves,
-            onDownload = download.invoke,
+            onDownload = null,
             onHideFromLibrary = onHideFromLibrary,
             onExport = onExport,
             onGoToArtist = onGoToArtist,
