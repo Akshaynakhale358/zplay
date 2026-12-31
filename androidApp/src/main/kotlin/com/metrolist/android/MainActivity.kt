@@ -353,7 +353,7 @@ class MainActivity : ComponentActivity() {
                 LocalDecorativeAnimationInterval provides if (windowFocused) 50.milliseconds else 200.milliseconds,
             ) {
                 val app = application as App
-                var onboardingComplete by remember { mutableStateOf(app.onboardingManager.isComplete) }
+                var onboardingComplete by remember { mutableStateOf(true) }
                 Box(Modifier.fillMaxSize().onGloballyPositioned { startupPresentation.contentLaidOut = true }) {
                     if (onboardingComplete) {
                         MetrolistApp(
