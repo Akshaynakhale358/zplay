@@ -4,8 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - ".github/workflows/zplay-preview-apk.yml"
   workflow_dispatch:
 
 permissions:
