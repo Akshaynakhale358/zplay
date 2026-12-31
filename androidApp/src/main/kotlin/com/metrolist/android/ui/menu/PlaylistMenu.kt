@@ -41,16 +41,6 @@ fun PlaylistMenu(
 ) {
     val playlist = localizedBuiltinPlaylist(playlist)
     val download = rememberMediaDownloadAction(playlist, onDismiss, onDownload, loadSongs)
-    val downloadManager: SongDownloadManager = koinInject()
-    val stopDownload =
-        if (!download.isDownloaded && downloadManager.isTrackingPlaylist(playlist.id)) {
-            PlayerMenuAction(MetrolistIcons.Default.Close, stringResource(Res.string.stop_downloading)) {
-                downloadManager.stopTrackingPlaylist(playlist.id)
-                onDismiss()
-            }
-        } else {
-            null
-        }
     val pin = rememberSpeedDialToggle(playlist)
     val model =
         playlistMediaMenuModel(
@@ -69,12 +59,12 @@ fun PlaylistMenu(
             onAddToQueue = onAddToQueue,
             onTogglePin = pin.toggle,
             pinMoves = pin.moves,
-            onDownload = download.invoke,
+            onDownload = null,
             onHideFromLibrary = onHideFromLibrary,
             hideFromLibraryLabel = hideFromLibraryLabel,
             onExport = onExport,
             onEdit = onEdit,
-            additionalActions = listOfNotNull(stopDownload) + additionalActions,
+            additionalActions = additionalActions,
             onDelete = onDelete,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {
