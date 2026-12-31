@@ -9,12 +9,9 @@ class OnboardingManager(
 ) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    init {
-        if (hasLegacyInstallation) preferences.edit { putBoolean(KEY_COMPLETE, false) }
-    }
 
     val isComplete: Boolean
-        get() = preferences.getBoolean(KEY_COMPLETE, false)
+        get() = preferences.getBoolean(KEY_COMPLETE, true)
 
     fun complete() {
         preferences.edit { putBoolean(KEY_COMPLETE, true) }
