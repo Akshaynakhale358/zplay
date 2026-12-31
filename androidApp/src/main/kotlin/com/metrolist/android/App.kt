@@ -42,10 +42,8 @@ import com.metrolist.android.onboarding.LegacyInstallMigration
 import com.metrolist.android.onboarding.OnboardingManager
 import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
 import com.metrolist.android.playback.AudioCacheManager
-import com.metrolist.android.playback.DownloadService
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.SoundProof
 import com.metrolist.android.playlistimport.AndroidPlaylistImportNotifier
 import com.metrolist.android.quicksettings.MusicRecognizerTileService
@@ -439,18 +437,6 @@ class App :
         }
 
         val nm = NotificationManagerCompat.from(this)
-        nm.createNotificationChannel(
-            NotificationChannelCompat
-                .Builder(SongDownloadManager.CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
-                .setName(getString(R.string.downloads))
-                .build(),
-        )
-        nm.createNotificationChannel(
-            NotificationChannelCompat
-                .Builder(SongDownloadManager.COMPLETION_CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-                .setName(getString(R.string.completed_downloads))
-                .build(),
-        )
 
         infrastructureReady = true
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
@@ -526,6 +512,9 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
+        Settings.shared.autoDownloadOnLike = false
+        Settings.shared.autoDownloadSavedCollections = false
+        Settings.shared.autoDownloadPlaylistAdditions = false
         get<CoroutineScope>().launch(Dispatchers.IO) {
             SongLikeState.recoverDatabaseLikes(get<MusicDatabase>())
         }
@@ -549,7 +538,6 @@ class App :
         observeWidgetThemeChanges()
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         PendingPlaylistAdds.bind(get<MusicDatabase>(), get<CoroutineScope>())
-        get<SongDownloadManager>().observeTrackedPlaylists(get<CoroutineScope>())
         get<CoroutineScope>().launch {
             PlaybackNetworkStateStore.state
                 .map { it.connected }
@@ -575,31 +563,6 @@ class App :
                     onFailure = { Timber.tag(TAG).w(it, "Startup storage audit failed; retrying on next startup") },
                 )
             }
-        }
-        get<CoroutineScope>().launch {
-            val now = System.currentTimeMillis()
-            if (Settings.shared.autoDownloadPlaylistAdditions && PlaybackNetworkStateStore.current.connected &&
-                startupMaintenanceDue(Settings.shared.androidLastTrackedPlaylistSync, now, TRACKED_PLAYLIST_SYNC_INTERVAL_MS)
-            ) {
-                if (get<SongDownloadManager>().syncTrackedPlaylists()) Settings.shared.androidLastTrackedPlaylistSync = now
-            }
-        }
-        get<CoroutineScope>().launch {
-            SongLikeState.newLikes.collect { song ->
-                if (Settings.shared.autoDownloadOnLike) get<SongDownloadManager>().download(song)
-            }
-        }
-        get<CoroutineScope>().launch(Dispatchers.Main.immediate) {
-            val downloads = get<SongDownloadManager>()
-            // Android can deny a background start or end the data sync service at its time limit.
-            ProcessLifecycleOwner
-                .get()
-                .lifecycle.currentStateFlow
-                .map { it.isAtLeast(Lifecycle.State.STARTED) }
-                .distinctUntilChanged()
-                .collect { visible ->
-                    if (visible && downloads.hasRunnableDownloads()) DownloadService.start(this@App)
-                }
         }
     }
 
