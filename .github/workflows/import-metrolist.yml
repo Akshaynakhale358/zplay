@@ -1,0 +1,33 @@
+name: Import complete MetroList source
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout zplay
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Clone complete MetroList source
+        run: |
+          git lfs install
+          git clone --depth 1 --recurse-submodules https://github.com/MetrolistGroup/Metrolist.git /tmp/metrolist
+
+      - name: Replace zplay contents with MetroList source
+        run: |
+          rsync -a --delete --exclude='/.git' --exclude='**/.git' /tmp/metrolist/ ./
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Import complete MetroList source code"
+          git push origin HEAD:main
