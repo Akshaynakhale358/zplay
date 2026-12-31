@@ -209,6 +209,7 @@ import com.metrolist.android.ui.screens.LibraryScreen
 import com.metrolist.android.ui.screens.LoginScreen
 import com.metrolist.android.ui.screens.PlaylistScreen
 import com.metrolist.android.ui.screens.PodcastScreen
+import com.metrolist.android.ui.screens.ZPlayPodcastScreen
 import com.metrolist.android.ui.screens.RecognitionHistoryScreen
 import com.metrolist.android.ui.screens.RecognitionScreen
 import com.metrolist.android.ui.screens.SearchScreen
@@ -2899,6 +2900,10 @@ fun getEntryProvider(
                     )
                 }
             }
+        }
+
+        entry<Screen.PodcastDirectory>(metadata = navTabMetadata) {
+            ZPlayPodcastScreen()
         }
 
         entry<Screen.Podcast>(metadata = navTabMetadata) { podcast ->
