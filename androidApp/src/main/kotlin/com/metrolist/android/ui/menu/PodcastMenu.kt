@@ -35,7 +35,7 @@ fun PodcastMenu(
             onAddToQueue = onAddToQueue,
             onTogglePin = pin.toggle,
             pinMoves = pin.moves,
-            onDownload = download.invoke,
+            onDownload = null,
             onRemoveFromLibrary = onRemoveFromLibrary,
         )
     MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !download.isConfirming() }) {
