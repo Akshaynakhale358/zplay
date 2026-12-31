@@ -70,7 +70,7 @@ val Screen.labelRes: StringResource?
         when (this) {
             Screen.Home -> Res.string.home
             Screen.Library -> Res.string.filter_library
-            Screen.PodcastDirectory -> Res.string.podcasts
+            Screen.PodcastDirectory -> Res.string.podcast
             Screen.Search -> Res.string.search
             Screen.EasterEgg -> Res.string.mysterious_fourth_tab
             Screen.Settings -> Res.string.settings
