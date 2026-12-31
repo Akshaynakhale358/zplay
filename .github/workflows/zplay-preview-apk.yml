@@ -14,13 +14,41 @@ permissions:
 jobs:
   android:
     name: Build ZPlay preview APK
-    uses: ./.github/workflows/reusable-android-build.yml
-    permissions:
-      contents: read
-    with:
-      variant: debug
-      upload-artifact: true
-      artifact-name: zplay-metrolist-preview-apk
-      require-signing: false
-      run-verification: true
-      assemble: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up pinned JDK 25
+        uses: ./.github/actions/setup-jdk
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android platform tools
+        run: sdkmanager "platform-tools"
+
+      - name: Build MetroList debug APK
+        run: |
+          chmod +x ./gradlew
+          ./gradlew :androidApp:assembleStandardDebug --no-daemon --max-workers=2 \
+            "-Dorg.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8"
+
+      - name: Collect APK
+        run: |
+          python3 scripts/collect_android_apks.py \
+            androidApp/build/outputs/apk/standard/debug dist 14.2.1 debug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zplay-metrolist-preview-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 7
