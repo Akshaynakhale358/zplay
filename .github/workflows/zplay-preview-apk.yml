@@ -1,0 +1,26 @@
+name: ZPlay Preview APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/zplay-preview-apk.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    name: Build ZPlay preview APK
+    uses: ./.github/workflows/reusable-android-build.yml
+    permissions:
+      contents: read
+    with:
+      variant: debug
+      upload-artifact: true
+      artifact-name: zplay-metrolist-preview-apk
+      require-signing: false
+      run-verification: true
+      assemble: true
