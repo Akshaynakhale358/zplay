@@ -51,7 +51,6 @@ import com.metrolist.android.ui.components.AppIconSelectorDialog
 import com.metrolist.android.ui.components.MiniPlayerPreview
 import com.metrolist.android.ui.components.getAvailableAppIcons
 import com.metrolist.android.ui.components.shouldUseDesktopMiniPlayer
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.ui.screens.settings.AndroidAboutScreen
 import com.metrolist.android.ui.screens.settings.AndroidAutoScreen
@@ -149,7 +148,6 @@ fun SettingsScreen(
         if (searchState.historyMutationFailures > 0) Toast.makeText(context, historyRemovalFailed, Toast.LENGTH_LONG).show()
     }
     val scope = rememberCoroutineScope()
-    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val miniPlayerInset = LocalMiniPlayerBottomInset.current
     val appUpdateState by AppUpdateManager.state.collectAsState()
@@ -372,7 +370,6 @@ fun SettingsScreen(
             add(SettingsPageId.HIDDEN_LIBRARY_ITEMS)
             add(SettingsPageId.BLOCKED_ARTISTS)
             add(SettingsPageId.BLOCKED_SONGS)
-            add(SettingsPageId.STORAGE)
             add(SettingsPageId.BACKUP_RESTORE)
             if (BuildConfig.UPDATER_ENABLED) {
                 add(SettingsPageId.UPDATES)
@@ -597,28 +594,13 @@ fun SettingsScreen(
                                 value?.let(SentryManager::setEnabled)
                             }
 
-                            SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE -> {
-                                if (value == true) {
-                                    requireDownloadNotifications { SharedPreferences.shared.autoDownloadOnLike = true }
-                                } else {
-                                    SharedPreferences.shared.autoDownloadOnLike = false
-                                }
-                            }
-
-                            SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS -> {
-                                if (value == true) {
-                                    requireDownloadNotifications { SharedPreferences.shared.autoDownloadSavedCollections = true }
-                                } else {
-                                    SharedPreferences.shared.autoDownloadSavedCollections = false
-                                }
-                            }
-
-                            SettingsChangeEffect.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS -> {
-                                if (value == true) {
-                                    requireDownloadNotifications { SharedPreferences.shared.autoDownloadPlaylistAdditions = true }
-                                } else {
-                                    SharedPreferences.shared.autoDownloadPlaylistAdditions = false
-                                }
+                            SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
+                            SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS,
+                            SettingsChangeEffect.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS,
+                            -> {
+                                SharedPreferences.shared.autoDownloadOnLike = false
+                                SharedPreferences.shared.autoDownloadSavedCollections = false
+                                SharedPreferences.shared.autoDownloadPlaylistAdditions = false
                             }
 
                             SettingsChangeEffect.CONTENT,
