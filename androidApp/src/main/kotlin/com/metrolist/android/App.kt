@@ -24,8 +24,6 @@ import android.util.Log
 import android.webkit.WebView
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.snapshots.Snapshot
-import androidx.core.app.NotificationChannelCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -435,8 +433,6 @@ class App :
             playbackNetworkMonitor.start()
             SoundProof.observe(cacheDir)
         }
-
-        val nm = NotificationManagerCompat.from(this)
 
         infrastructureReady = true
         Timber.tag(TAG).d("App onCreate complete elapsed=%dms", SystemClock.elapsedRealtime() - appStart)
