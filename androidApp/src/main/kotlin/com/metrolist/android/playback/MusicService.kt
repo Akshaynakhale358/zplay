@@ -2644,50 +2644,19 @@ class MusicService :
                     ),
         )
         val sourceSong = SongMetadataState.apply(request.song)
-        val sync = AndroidDeviceConnect.manager.remote
-        val syncSessionId = sync.state.value.sessionId
-        val syncQueueRevision = sync.queueRevision
-        val syncTrackRevision = sync.trackRevision
         var playbackSong = request.song
         var playbackPosition = targetPosition
-        var requestHandledBySync = false
 
-        fun canCommitSelection(): Boolean =
-            isCurrentRequest(expectedWantVideo = wantVideo) &&
-                canCommitAudioTrackSelection(
-                    sourceSongId = sourceSong.id,
-                    selectedSongId = playbackSong.id,
-                    deviceConnectActive = sync.isActive,
-                    listenTogetherGuestPlaybackLocked = AndroidListenTogetherManager.isGuestPlaybackLocked,
-                )
+        fun canCommitSelection(): Boolean = isCurrentRequest(expectedWantVideo = wantVideo)
         var errorReason: String? = null
         var playbackFailure: Throwable? = null
         var urlRecoveryBudget: PlaybackRecoveryBudget? = null
 
         suspend fun startOnce(): Boolean {
-            val cachedAudio =
-                if (!wantVideo && sourceSong.canSwitchToAudioTrack) {
-                    audioCacheManager.getCachedPlaybackResource(sourceSong)
-                } else {
-                    null
-                }
             playbackSong = sourceSong
             playbackPosition = targetPosition
             val cachedAudio = audioCacheManager.getCachedPlaybackResource(sourceSong)
             if (!isCurrentRequest(expectedWantVideo = wantVideo)) return false
-            if (false && sync.isActive && playbackSong.id != sourceSong.id) {
-                requestHandledBySync = true
-                return sync.intercept(
-                    DcPlaybackCommand(
-                        DcPlaybackAction.REPLACE_CURRENT,
-                        songs = listOf(playbackSong),
-                        positionMs = playbackPosition,
-                        expectedTrackRevision = syncTrackRevision,
-                    ),
-                    expectedQueueRevision = syncQueueRevision,
-                    expectedSessionId = syncSessionId,
-                )
-            }
             var hints = playbackSong.toAndroidContentHints(wantVideo = wantVideo)
             var resolveBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
             val resolveTimeoutMessage = getString(Res.string.playback_unable_to_play_queued_track)
@@ -2924,12 +2893,12 @@ class MusicService :
 
         // A song that could not start for lack of a usable connection waits for one, as an interrupted song does.
         suspend fun startWhenReachable(): Boolean {
-            if (stagedShouldCommit != null || requestHandledBySync || !canCommitSelection() || !player.wantsPlayback) return false
+            if (stagedShouldCommit != null || !canCommitSelection() || !player.wantsPlayback) return false
             if (!failedForNetwork()) return false
             if (!PlaybackNetworkStateStore.current.connected && offlineQueueTarget(request) != null) return false
             var retryable = true
             return PlaybackNetworkRecovery.recover(
-                isCurrent = { retryable && !requestHandledBySync && player.wantsPlayback && canCommitSelection() },
+                isCurrent = { retryable && player.wantsPlayback && canCommitSelection() },
                 connected = { PlaybackNetworkStateStore.current.connected },
                 wantsPlayback = { player.wantsPlayback },
                 positionMs = { playbackPosition },
@@ -2951,7 +2920,6 @@ class MusicService :
         }
         val started = withQueueLoading(isPlaybackLoading = true) { startOnce() || startWhenReachable() }
 
-        if (requestHandledBySync) return false
         if (!isCurrentRequest(playbackSong.id, expectedWantVideo = wantVideo)) return false
         if (!started) {
             if (stagedShouldCommit != null) return false
