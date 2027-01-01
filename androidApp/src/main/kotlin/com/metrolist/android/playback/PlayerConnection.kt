@@ -331,15 +331,10 @@ class PlayerConnection(
     private val _queueChips = MutableStateFlow<List<RadioQueueChip>>(emptyList())
     override val queueChips: StateFlow<List<RadioQueueChip>> = _queueChips.asStateFlow()
 
-    private val _isVideoModeActive = MutableStateFlow(false)
-    override val isVideoModeActive: StateFlow<Boolean> = _isVideoModeActive.asStateFlow()
 
-    private val _isVideoModeResolving = MutableStateFlow(false)
-    override val isVideoModeResolving: StateFlow<Boolean> = _isVideoModeResolving.asStateFlow()
 
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
-    override val videoPlaybackResource: StateFlow<PlaybackResource?> = currentPlaybackResource
 
     private val _loadError = MutableStateFlow<String?>(null)
     val loadError: StateFlow<String?> = _loadError.asStateFlow()
@@ -347,8 +342,6 @@ class PlayerConnection(
     private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
     internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
 
-    private val _isVideoViewerVisible = MutableStateFlow(false)
-    override val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     override val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
@@ -1948,9 +1941,7 @@ class PlayerConnection(
 
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
 
-    override fun toggleVideoMode() = Unit
 
-    override fun setVideoMode(wantVideo: Boolean) = Unit
 
     fun stop() {
         val generation = reserveExplicitPlaybackGeneration()

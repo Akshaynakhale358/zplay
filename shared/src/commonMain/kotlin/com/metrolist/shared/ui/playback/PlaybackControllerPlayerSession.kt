@@ -13,7 +13,6 @@ import com.metrolist.shared.playback.PlayerSession
 import com.metrolist.shared.playback.QUEUE_SOURCE_RECOMMENDED
 import com.metrolist.shared.playback.QueueRemoval
 import com.metrolist.shared.playback.SleepTimerState
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.ui.sound.MetroEasterEggState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -144,12 +143,7 @@ class PlaybackControllerPlayerSession(
     override val isQueueLoading = derive { it.isQueueLoading }
     override val queueTitle = derive { it.queueTitle }
     override val queueChips: StateFlow<List<RadioQueueChip>> = derive { it.queueChips }
-    override val isVideoModeActive = derive { it.isVideoModeActive }
-    override val retimeLyricsOnVideoMode: Boolean get() = controller.state.value.retimeLyricsOnVideoMode
-    override val isVideoModeResolving = derive { it.isVideoResolving }
-    override val isVideoViewerVisible: StateFlow<Boolean> = MutableStateFlow(true).asStateFlow()
     override val currentPlaybackResource = derive { it.currentPlaybackResource }
-    override val videoPlaybackResource = derive { it.videoPlaybackResource }
     override val sleepTimerState: StateFlow<SleepTimerState> = derive { it.sleepTimerState }
     override val castDevices: StateFlow<List<CastDevice>> = derive { it.castDevices }
     override val castState: StateFlow<CastState> = derive { it.castState }
@@ -340,11 +334,8 @@ class PlaybackControllerPlayerSession(
 
     override fun blockArtist(artistId: String) = Unit
 
-    override fun toggleVideoMode() = controller.toggleVideoMode()
 
-    override fun setVideoMode(wantVideo: Boolean) = controller.setVideoMode(wantVideo)
 
-    override fun changeMusicVideoResolution(quality: MusicVideoQuality) = Unit
 
     override fun startSleepTimer(
         durationMs: Long,

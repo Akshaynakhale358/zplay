@@ -1246,10 +1246,7 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
-    val videoPlaybackResource by playerConnection?.videoPlaybackResource?.collectWhilePlayerActive(
-        isPlayerContentVisible && isScreenVisible,
-    )
-        ?: remember { mutableStateOf(null) }
+    val videoPlaybackResource = playbackResource?.takeIf { false }
 
     LaunchedEffect(isPlayerContentVisible, isScreenVisible, playbackResource?.videoId, currentSong?.id) {
         val mediaId = playerConnection?.currentPlaybackResource?.value?.videoId
@@ -1273,8 +1270,7 @@ fun PlayerScreen(
         }
     }
 
-    val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-        ?: remember { mutableStateOf(true) }
+    val isVideoViewerVisible = false
     val isListenTogetherGuest = platform.isListenTogetherGuest()
     val castState by playerConnection?.castState?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible) {
         it.copy(positionMs = 0L)
@@ -1288,20 +1284,9 @@ fun PlayerScreen(
             (wantsPlayback && !castState.isConnected && (isPlaybackLoading || playbackResource == null))
     var showDeviceConnectSheet by remember { mutableStateOf(false) }
     val openCastDialog = platform.rememberCastDialogLauncher { showDeviceConnectSheet = true }
-    val isVideoModeActive by playerConnection?.isVideoModeActive?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-        ?: remember { mutableStateOf(false) }
-    val isVideoModeResolving by playerConnection?.isVideoModeResolving?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-        ?: remember { mutableStateOf(false) }
-    val showVideoButton =
-        Settings.shared.showPlayerVideoButton && platform.supportsVideoPlayback &&
-            shouldShowVideoButton(
-                isListenTogetherGuest = isListenTogetherGuest,
-                hideVideoSongs = Settings.shared.hideVideoSongs,
-                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                songId = currentSong?.id,
-                isLocalSong = currentSong?.isLocal == true,
-                isUploadedSong = currentSong?.isUploaded == true,
-            )
+    val isVideoModeActive = false
+    val isVideoModeResolving = false
+    val showVideoButton = false
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
@@ -1453,16 +1438,8 @@ fun PlayerScreen(
         canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
     // Show video throughout visible sheet motion so reopening does not briefly expose static artwork.
-    val shouldPresentMusicVideo =
-        shouldShowMusicVideoSurface(
-            isVideoModeActive = isVideoModeActive,
-            isVideoViewerVisible = isVideoViewerVisible,
-            hasVideo = videoPlaybackResource?.hasVideo == true,
-            presentationAllowed = playerContentState.isVisible,
-        )
-    val showVideoSurface =
-        shouldPresentMusicVideo && !uiState.isLyricsVisible &&
-            currentSong?.id == uiState.currentSong?.id
+    val shouldPresentMusicVideo = false
+    val showVideoSurface = false
     val isCanvasBackdropVisible =
         usesCanvasThumbnail &&
             !bottomSheetState.isCollapsed &&
@@ -1517,11 +1494,7 @@ fun PlayerScreen(
 
     val gradientColors = if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
 
-    val prepareVideoSurface =
-        !showVideoSurface &&
-            playerContentState.isVisible &&
-            !uiState.isLyricsVisible &&
-            ((isVideoModeResolving && !isVideoModeActive) || shouldPresentMusicVideo)
+    val prepareVideoSurface = false
 
     var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
     if (!isCanvasBackdropVisible || !allowArtworkExpansion) canvasMinimalUi = false
@@ -1831,7 +1804,7 @@ fun PlayerScreen(
                                     isLoading = isVideoModeResolving,
                                     onClick = {
                                         showPlayerMenu = false
-                                        playerConnection?.setVideoMode(!isVideoModeActive)
+                                        Unit
                                     },
                                 ),
                             )
@@ -2465,11 +2438,11 @@ fun PlayerScreen(
                                                             contentColor = topActionContentColor,
                                                             onSongClick = {
                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                playerConnection?.setVideoMode(false)
+                                                                Unit
                                                             },
                                                             onVideoClick = {
                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                playerConnection?.setVideoMode(true)
+                                                                Unit
                                                             },
                                                         )
                                                     }
@@ -2495,7 +2468,7 @@ fun PlayerScreen(
                                                                         enabled = !isVideoResolving,
                                                                         onCheckedChange = {
                                                                             hapticManager.perform(HapticEvent.PRESS)
-                                                                            playerConnection?.setVideoMode(false)
+                                                                            Unit
                                                                         },
                                                                         shapes = staticConnectedLeadingButtonShapes(),
                                                                         contentPadding = PaddingValues(0.dp),
@@ -2563,7 +2536,7 @@ fun PlayerScreen(
                                                                             enabled = !isVideoResolving,
                                                                             onClick = {
                                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                                playerConnection?.setVideoMode(false)
+                                                                                Unit
                                                                             },
                                                                         )
                                                                     }
@@ -2579,7 +2552,7 @@ fun PlayerScreen(
                                                                         enabled = showVideoButton && !isVideoResolving,
                                                                         onCheckedChange = {
                                                                             hapticManager.perform(HapticEvent.PRESS)
-                                                                            playerConnection?.setVideoMode(true)
+                                                                            Unit
                                                                         },
                                                                         shapes = staticConnectedTrailingButtonShapes(),
                                                                         contentPadding = PaddingValues(0.dp),
@@ -2649,7 +2622,7 @@ fun PlayerScreen(
                                                                             enabled = showVideoButton && !isVideoResolving,
                                                                             onClick = {
                                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                                playerConnection?.setVideoMode(true)
+                                                                                Unit
                                                                             },
                                                                         )
                                                                     }
@@ -3586,7 +3559,7 @@ fun PlayerScreen(
                                                             // A repeated request while the switch resolves would cancel and restart it.
                                                             if (!isVideoModeResolving) {
                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                playerConnection?.setVideoMode(!isVideoModeActive)
+                                                                Unit
                                                             }
                                                         }
                                                     } else {
