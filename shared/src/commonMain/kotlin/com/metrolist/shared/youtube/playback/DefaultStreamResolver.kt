@@ -998,7 +998,6 @@ class DefaultStreamResolver(
                     extractWantVideo,
                     counterpartSource,
                     hints.maxVideoHeight,
-                    counterpartPositionMap,
                     stream.finiteDurationSeconds ?: sourceSong?.duration,
                 )
             if (hlsResource != null) {
