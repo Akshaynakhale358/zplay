@@ -397,7 +397,6 @@ fun LibraryContent(
             searchMatches,
             artistAliases,
             playbackValues,
-            downloadedCollectionSongIds,
         ) {
             LibraryPresentationInput(
                 contentItems,
@@ -411,7 +410,6 @@ fun LibraryContent(
                 searchMatches,
                 artistAliases,
                 playbackValues.orEmpty(),
-                downloadedCollectionSongIds,
             )
         }
     val preparedItems =
