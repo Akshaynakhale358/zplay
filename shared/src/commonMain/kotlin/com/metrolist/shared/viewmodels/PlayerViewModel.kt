@@ -22,10 +22,6 @@ import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.lyrics.lyricsTranslationSettingsChanges
-import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
-import com.metrolist.shared.api.musicvideo.MusicTrackResult
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
-import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.unknown
 import com.metrolist.shared.model.AgentInfo
@@ -189,7 +185,6 @@ class PlayerViewModel(
     private val platform: PlayerPlatformServices,
     private val lyricsRepository: LyricsRepository,
     private val animatedArtworkService: AnimatedArtworkService,
-    private val musicVideoResolver: MusicVideoResolver,
     private val viewModelScope: CoroutineScope,
 ) {
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -222,7 +217,6 @@ class PlayerViewModel(
     private var lastProcessedSongId: String? = null
     private var lyricsFetchJob: Job? = null
     private val animatedCoverFetch = CanvasFetchRequest(viewModelScope)
-    private val musicVideoCanvasFetch = CanvasFetchRequest(viewModelScope)
     private val canvasVisible = MutableStateFlow(false)
 
     /** The song whose canvas lookups ran while its canvas was hidden, which skips the canvas sources. */
@@ -235,7 +229,6 @@ class PlayerViewModel(
     private var lyricsRequestKey: String? = null
     private var lyricsRequestCacheOnly = false
 
-    private val canvasPlaybackRecovery = CanvasPlaybackRecovery()
     private val canvasPreloader = CanvasPreloader(viewModelScope, ::preloadCanvas)
 
     init {
@@ -256,8 +249,7 @@ class PlayerViewModel(
                 lyricsFetchJob?.cancel()
                 _uiState.value.lyricsProviderSearch?.cancel()
                 animatedCoverFetch.invalidate()
-                musicVideoCanvasFetch.invalidate()
-                counterpartFetchJob?.cancel()
+                        counterpartFetchJob?.cancel()
                 albumFetchJob?.cancel()
                 retimeLyricsJob?.cancel()
                 lyricsRequestId++
@@ -343,17 +335,7 @@ class PlayerViewModel(
                     manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
                     lyricsTranslationProgress = if (isNewSong) LyricsTranslationProgress() else _uiState.value.lyricsTranslationProgress,
                     mvVideoId = if (isNewSong) null else _uiState.value.mvVideoId,
-                    mvPositionMap = if (isNewSong) null else _uiState.value.mvPositionMap,
-                    mvLyricsRetimed = if (isNewSong) false else _uiState.value.mvLyricsRetimed,
-                    counterpartTrackId = if (isNewSong) null else _uiState.value.counterpartTrackId,
-                    isVideoAvailable =
-                        if (isNewSong) {
-                            song?.let {
-                                it.isVideoSong || it.canSwitchToMusicVideo || it.isPodcast
-                            } == true
-                        } else {
-                            _uiState.value.isVideoAvailable
-                        },
+                    isVideoAvailable = false,
                 )
             if (isNewSong) {
                 if (preloaded == null ||
@@ -364,8 +346,6 @@ class PlayerViewModel(
                 ) {
                     song?.let { fetchAnimatedCover(it, keepAppleCover = sameAlbum && previousAppleMusicAnimatedCoverUrl != null) }
                 }
-                if (preloaded?.musicVideoCanvas == null) song?.let { fetchMusicVideoCanvas(it) }
-                song?.takeIf { it.isVideoSong }?.let { fetchCounterpart(it) }
                 song?.takeIf { it.album?.id == null }?.let(::fetchAlbum)
             } else if (
                 Settings.shared.isAnimatedArtworkOrCanvasEnabled &&
@@ -629,8 +609,7 @@ class PlayerViewModel(
             .onEach { (_, allowed) ->
                 val current = _uiState.value.currentSong ?: return@onEach
                 animatedCoverFetch.invalidate()
-                musicVideoCanvasFetch.invalidate()
-                _uiState.value =
+                    _uiState.value =
                     _uiState.value.copy(
                         currentSong =
                             current.copy(
@@ -686,38 +665,6 @@ class PlayerViewModel(
             }
     }
 
-    private fun fetchCounterpart(song: SongItem) {
-        counterpartFetchJob?.cancel()
-        counterpartFetchJob =
-            viewModelScope.launch {
-                if (song.isVideoSong) {
-                    _uiState.value = _uiState.value.copy(isVideoAvailable = true)
-                    val result = musicVideoResolver.resolveMusicTrack(song)
-                    if (result is MusicTrackResult.Found && _uiState.value.currentSong?.id == song.id) {
-                        val track = result.song
-                        _uiState.value =
-                            _uiState.value.copy(
-                                counterpartTrackId = track.id,
-                                mvVideoId = song.id,
-                                mvPositionMap = result.positionMap?.reversed(),
-                                currentSong =
-                                    _uiState.value.currentSong?.copy(
-                                        album = track.album?.name ?: _uiState.value.currentSong?.album,
-                                        albumId = track.album?.id ?: _uiState.value.currentSong?.albumId,
-                                    ),
-                            )
-                        val artworkSong = track.copy(id = song.id)
-                        invalidateAnimatedCoverRequest(song.id)
-                        fetchAnimatedCover(artworkSong)
-                        if (!_uiState.value.isVideoModeActive) {
-                            syncLyricsOffsetForVideoMode(song.id, false)
-                        }
-                    }
-                    retimeLyricsIfVideoModeActive(song.id)
-                }
-            }
-    }
-
     fun setCanvasVisible(visible: Boolean) {
         if (canvasVisible.value == visible) return
         canvasVisible.value = visible
@@ -727,7 +674,6 @@ class PlayerViewModel(
         if (visible) {
             playerConnection.currentSong.value?.let { song ->
                 fetchAnimatedCover(song)
-                if (_uiState.value.currentSong?.musicVideoCanvas == null) fetchMusicVideoCanvas(song)
             }
         }
     }
@@ -747,10 +693,6 @@ class PlayerViewModel(
             animatedCoverFetch.invalidate()
             fetchAnimatedCover(song)
         }
-        if (current.musicVideoCanvas == null) {
-            musicVideoCanvasFetch.invalidate()
-            fetchMusicVideoCanvas(song)
-        }
     }
 
     private fun markCanvasLookupSkipped(songId: String) {
@@ -762,148 +704,7 @@ class PlayerViewModel(
         animatedCoverFetch.invalidate()
     }
 
-    fun retryMusicVideoCanvas(
-        songId: String,
-        url: String,
-    ) {
-        if (!canvasVisible.value) return
-        val current = _uiState.value.currentSong ?: return
-        if (current.id != songId || current.musicVideoCanvas?.url != url) return
-        val song = playerConnection.currentSong.value?.takeIf { it.id == songId } ?: return
-        _uiState.value = _uiState.value.copy(currentSong = current.copy(musicVideoCanvas = null))
-        canvasPreloader.forget(songId)
-        fetchMusicVideoCanvas(song, failedResource = current.musicVideoCanvas.resource)
-    }
-
-    private fun fetchMusicVideoCanvas(
-        song: SongItem,
-        failedResource: PlaybackResource? = null,
-    ) {
-        if (!canvasVisible.value || !Settings.shared.isAnimatedArtworkAllowedOnNetwork()) return
-        if (failedResource != null) musicVideoCanvasFetch.invalidate()
-        musicVideoCanvasFetch
-            .launch(song.id) {
-                if (failedResource == null) canvasPlaybackRecovery.reset()
-                _uiState.value =
-                    _uiState.value.copy(
-                        currentSong =
-                            _uiState.value.currentSong?.let {
-                                it.copy(pendingCanvasSources = it.pendingCanvasSources + CanvasContentSource.YOUTUBE_MUSIC_VIDEO)
-                            },
-                    )
-                val canvas =
-                    try {
-                        if (failedResource == null) {
-                            retryCanvasLookup { loadMusicVideoCanvas(song) }
-                        } else {
-                            canvasPlaybackRecovery.recover(
-                                expired = failedResource.expiresAt?.let { it <= Clock.System.now() } == true,
-                                reportFailure = {
-                                    GlobalYouTubeRepository.streamResolver?.reportPlaybackFailure(
-                                        videoId = failedResource.videoId,
-                                        clientName = failedResource.clientName,
-                                        responseCode = null,
-                                        profileId = failedResource.profileId,
-                                        hints = platform.musicVideoCanvasHints(song, Settings.shared.youtubeCanvasQuality),
-                                    )
-                                },
-                                refresh = {
-                                    delay(5_000L)
-                                    retryCanvasLookup { loadMusicVideoCanvas(song, refresh = true) }
-                                },
-                            )
-                        }
-                    } catch (error: CancellationException) {
-                        throw error
-                    } catch (error: Exception) {
-                        Logger.w("Canvas", "Music video Canvas lookup failed", error)
-                        null
-                    }
-                if (canvas == null) markCanvasLookupSkipped(song.id)
-                if (_uiState.value.currentSong?.id == song.id) {
-                    _uiState.value =
-                        _uiState.value.copy(
-                            currentSong =
-                                _uiState.value.currentSong?.let {
-                                    it.copy(
-                                        musicVideoCanvas = canvas,
-                                        pendingCanvasSources =
-                                            it.pendingCanvasSources - CanvasContentSource.YOUTUBE_MUSIC_VIDEO,
-                                    )
-                                },
-                        )
-                }
-            }
-    }
-
-    private suspend fun loadMusicVideoCanvas(
-        song: SongItem,
-        preload: Boolean = false,
-        refresh: Boolean = false,
-    ): MusicVideoCanvas? {
-        if (!Settings.shared.isCanvasEnabledFor(song.id) ||
-            !Settings.shared.isAnimatedArtworkAllowedOnNetwork() ||
-            !Settings.shared.musicVideoPlaybackEnabled ||
-            CanvasContentSource.YOUTUBE_MUSIC_VIDEO !in CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources)
-        ) {
-            return null
-        }
-        val songId = song.id
-        val quality = Settings.shared.youtubeCanvasQuality
-        val cached = if (refresh) null else withContext(Dispatchers.IO) { platform.cachedMusicVideoCanvas(songId, quality) }
-        if (cached != null) return cached
-        val resolved =
-            withContext(Dispatchers.IO) {
-                if (song.isVideoSong) {
-                    MusicVideoResult.Found(
-                        song.id,
-                    )
-                } else {
-                    musicVideoResolver.resolveMusicVideo(song) as? MusicVideoResult.Found
-                }
-            } ?: return null
-        val target =
-            if (resolved.videoId == song.id) {
-                song
-            } else {
-                withContext(Dispatchers.IO) { GlobalYouTubeRepository.instance.getSongMetadata(resolved.videoId) }
-            } ?: return null
-        PlaybackEventLog.info(
-            PlaybackEventKind.RESOLVE,
-            "Canvas resource requested.",
-            videoId = target.id,
-            details =
-                mapOf(
-                    "queueSongId" to songId,
-                    "counterpartPositionMap" to (resolved.positionMap != null).toString(),
-                    "refresh" to refresh.toString(),
-                    "preload" to preload.toString(),
-                ),
-        )
-        val resource =
-            withContext(Dispatchers.IO) {
-                val resolver = GlobalYouTubeRepository.streamResolver ?: return@withContext null
-                val hints = platform.musicVideoCanvasHints(target, quality)
-                if (refresh) {
-                    resolver.refresh(target.id, hints, AudioQuality.AUTO, sourceSong = target)
-                } else {
-                    resolver.resolve(target.id, hints, AudioQuality.AUTO, sourceSong = target)
-                }
-            }?.takeIf { it.hasVideo } ?: return null
-        val canvas =
-            withContext(Dispatchers.IO) {
-                platform.prepareMusicVideoCanvas(
-                    songId,
-                    MusicVideoCanvas(
-                        resource,
-                        youtubeCanvasPlaybackClips(resource),
-                    ),
-                    quality,
-                    preload,
-                )
-            }
-        return canvas
-    }
+    fun retryMusicVideoCanvas(songId: String, url: String) = Unit
 
     private fun fetchAnimatedCover(
         song: SongItem,
@@ -1057,16 +858,6 @@ class PlayerViewModel(
 
     private suspend fun preloadCanvas(song: SongItem): SongUiModel {
         animatedCoverFetch.join()
-        musicVideoCanvasFetch.join()
-        val musicVideo =
-            try {
-                loadMusicVideoCanvas(song, preload = true)
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                Logger.w("Canvas", "Canvas preload failed", error)
-                null
-            }
         val covers = loadAnimatedCovers(song)
         val spotify =
             covers.spotify?.let {
@@ -1729,381 +1520,12 @@ class PlayerViewModel(
         forceAiTranslation: Boolean = _uiState.value.manualAiTranslationEnabled,
         requestId: Long = lyricsRequestId,
         skipCache: Boolean = false,
-    ) {
-        if (lyricsRequestCacheOnly || !isCurrentLyricsRequest(songId, requestId)) return
-        val currentSong = _uiState.value.currentSong ?: return
-        val rawLyrics = _uiState.value.rawLyrics ?: return
-        val isVideoContext = (_uiState.value.isVideoModeActive && playerConnection.retimeLyricsOnVideoMode) || currentSong.isVideoSong
-        val isUserSelected = _uiState.value.lyricsUserSelected
-        retimeLyricsJob?.cancel()
-        if (isUserSelected && currentSong.isVideoSong) return
+    ) = Unit
 
-        Logger.d(
-            TAG,
-            "[LyricsRetimer] retimeLyricsIfVideoModeActive: songId=$songId, isVideoContext=$isVideoContext, " +
-                "isVideoModeActive=${_uiState.value.isVideoModeActive}, isVideoSong=${currentSong.isVideoSong}, " +
-                "alreadyRetimed=${_uiState.value.mvLyricsRetimed}",
-        )
+    private fun resolveActiveLyricsOffsetVideoId(songId: String): String = songId
 
-        if (!isVideoContext) {
-            if (_uiState.value.mvLyricsRetimed && !currentSong.isVideoSong) {
-                Logger.d(
-                    TAG,
-                    "[LyricsRetimer] restoring original studio lyrics timing for $songId",
-                )
-                retimeLyricsJob =
-                    viewModelScope.launch {
-                        val lyricsDoc =
-                            withContext(Dispatchers.Default) {
-                                LyricsUtils.parseMlxDocument(rawLyrics)
-                            } ?: return@launch
-                        val parsedLyrics = lyricsDoc.lines
-                        val enrichedLyrics =
-                            enrichLyrics(songId, parsedLyrics, requestId, forceAiTranslation)
-                        currentCoroutineContext().ensureActive()
-                        if (isCurrentLyricsRequest(songId, requestId)) {
-                            _uiState.value =
-                                _uiState.value.copy(
-                                    lyrics = enrichedLyrics,
-                                    lyricsProvider = lyricsProviderLabel(_uiState.value.rawLyricsProvider, lyricsDoc),
-                                    lyricsMeta = lyricsDoc.meta,
-                                    lyricsAgents = lyricsDoc.agents,
-                                    lyricsSongwriters =
-                                        lyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
-                                    mvLyricsRetimed = false,
-                                )
-                        }
-                    }
-            }
-            return
-        }
 
-        retimeLyricsJob =
-            viewModelScope.launch {
-                val lyricsDoc =
-                    withContext(Dispatchers.Default) {
-                        LyricsUtils.parseMlxDocument(rawLyrics)
-                    } ?: return@launch
-                if (lyricsDoc.meta.ignoreRetiming) {
-                    Logger.d(TAG, "[LyricsRetimer] skipping retiming because ignoreRetiming is true")
-                    return@launch
-                }
-                var positionMap = _uiState.value.mvPositionMap
-                if (positionMap == null && _uiState.value.mvVideoId == null && !currentSong.isVideoSong) {
-                    val resolved = runCatching { musicVideoResolver.resolveMusicVideo(currentSong.toSongItem()) }.getOrNull()
-                    if (resolved is MusicVideoResult.Found) {
-                        positionMap = resolved.positionMap
-                        if (isCurrentLyricsRequest(songId, requestId)) {
-                            _uiState.value =
-                                _uiState.value.copy(
-                                    mvVideoId = resolved.videoId,
-                                    mvPositionMap = resolved.positionMap,
-                                )
-                            if (_uiState.value.isVideoModeActive) {
-                                syncLyricsOffsetForVideoMode(songId, true)
-                            }
-                        }
-                    }
-                }
-
-                val videoId =
-                    if (currentSong.isVideoSong) {
-                        currentSong.id
-                    } else {
-                        _uiState.value.mvVideoId ?: currentSong.id
-                    }
-                val videoLyrics =
-                    if (isUserSelected) {
-                        null
-                    } else {
-                        withContext(Dispatchers.Default) {
-                            lyricsRepository.getVideoSpecificLyrics(
-                                videoId = videoId,
-                                title = currentSong.title,
-                                artist = currentSong.artists.joinToString { it.name },
-                                duration = currentSong.duration,
-                                album = currentSong.album,
-                                skipCache = skipCache,
-                            )
-                        }
-                    }
-                val videoLyricsDoc =
-                    videoLyrics?.let { result ->
-                        withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(result.lyrics) }
-                    }
-                if (videoLyrics != null && videoLyricsDoc?.lines?.isNotEmpty() == true &&
-                    (
-                        videoLyrics.isUserSelected || isLocalLyricsProvider(videoLyrics.provider) ||
-                            (videoLyrics.lyrics == rawLyrics && videoLyrics.provider == _uiState.value.rawLyricsProvider) ||
-                            prefersLyrics(videoLyrics, LyricsWithProvider(rawLyrics, _uiState.value.rawLyricsProvider.orEmpty()))
-                    )
-                ) {
-                    val enrichedVideoLyrics = enrichLyrics(songId, videoLyricsDoc.lines, requestId, forceAiTranslation)
-                    currentCoroutineContext().ensureActive()
-                    if (isCurrentLyricsRequest(songId, requestId)) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                lyrics = enrichedVideoLyrics,
-                                lyricsAgents = videoLyricsDoc.agents,
-                                lyricsSongwriters =
-                                    videoLyricsDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
-                                lyricsProvider = lyricsProviderLabel(videoLyrics.provider, videoLyricsDoc),
-                                lyricsMeta = videoLyricsDoc.meta,
-                                mvLyricsRetimed = true,
-                            )
-                    }
-                    Logger.d(TAG, "[LyricsRetimer] using video-specific lyrics from ${videoLyrics.provider} for $videoId")
-                    return@launch
-                }
-
-                if (lyricsTimingKind(lyricsDoc.lines) == LyricsTimingKind.UNSYNCED) return@launch
-
-                val mapRetimedDoc =
-                    positionMap?.let {
-                        Logger.d(
-                            TAG,
-                            "[LyricsRetimer] applying CounterpartPositionMap",
-                        )
-                        withContext(Dispatchers.Default) {
-                            MusicVideoLyricsRetimer.retimeLyricsWithPositionMap(lyricsDoc, it)
-                        }
-                    }
-
-                if (mapRetimedDoc != null) {
-                    applyRetimedLyrics(songId, requestId, forceAiTranslation, mapRetimedDoc)
-                }
-
-                val subtitleRetimedDoc =
-                    lyricsRepository.getRetimedMvLyrics(
-                        videoId = videoId,
-                        richLyrics = lyricsDoc,
-                        title = currentSong.title,
-                        artist = currentSong.artists.joinToString { it.name },
-                        duration = currentSong.duration,
-                        album = currentSong.album,
-                        minimumScore =
-                            if (mapRetimedDoc != null) {
-                                MusicVideoLyricsRetimer.SCORE_PRECISE_CONFIDENCE
-                            } else {
-                                MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE
-                            },
-                    )
-
-                if (subtitleRetimedDoc != null) {
-                    applyRetimedLyrics(songId, requestId, forceAiTranslation, subtitleRetimedDoc)
-                } else if (mapRetimedDoc == null) {
-                    Logger.d(
-                        TAG,
-                        "[LyricsRetimer] retimedDoc is null or song changed (currentSong=${_uiState.value.currentSong?.id})",
-                    )
-                }
-            }
-    }
-
-    private suspend fun applyRetimedLyrics(
-        songId: String,
-        requestId: Long,
-        forceAiTranslation: Boolean,
-        retimedDoc: MlxDocument,
-    ) {
-        if (!isCurrentLyricsRequest(songId, requestId)) return
-        Logger.d(
-            TAG,
-            "[LyricsRetimer] successfully retimed ${retimedDoc.lines.size} lines for $songId",
-        )
-        val enrichedRetimed = enrichLyrics(songId, retimedDoc.lines, requestId, forceAiTranslation)
-        currentCoroutineContext().ensureActive()
-        if (isCurrentLyricsRequest(songId, requestId)) {
-            _uiState.value =
-                _uiState.value.copy(
-                    lyrics = enrichedRetimed,
-                    lyricsAgents = retimedDoc.agents,
-                    lyricsMeta = retimedDoc.meta,
-                    lyricsSongwriters =
-                        retimedDoc.song.songwriters.takeIf { it.isNotEmpty() } ?: _uiState.value.lyricsSongwriters,
-                    mvLyricsRetimed = true,
-                )
-        }
-    }
-
-    fun loadLyricsProviderResults(
-        songId: String,
-        title: String,
-        artist: String = "",
-        duration: Long? = null,
-        album: String? = null,
-        isCustomQuery: Boolean = false,
-    ) {
-        _uiState.value.lyricsProviderSearch?.cancel()
-        val resolvedDuration =
-            if (isCustomQuery) {
-                null
-            } else {
-                duration?.takeIf { it > 0L }
-                    ?: _uiState.value
-                        .takeIf { it.currentSong?.id == songId }
-                        ?.duration
-                        ?.takeIf { it > 0L }
-            }
-        val search =
-            LyricsProviderSearch(viewModelScope, Settings.shared.orderedLyricsProviders) { provider ->
-                lyricsRepository.getProviderResults(
-                    videoId = songId.takeUnless { isCustomQuery && provider != LyricsProvider.USER },
-                    title = title,
-                    artist = artist,
-                    duration = resolvedDuration,
-                    album = album.takeUnless { isCustomQuery },
-                    preferredProviders = listOf(provider),
-                    failOnError = true,
-                )
-            }
-        _uiState.value =
-            _uiState.value.copy(
-                lyricsQueryTitle = title,
-                lyricsQueryArtist = artist,
-                lyricsProviderSearch = search,
-            )
-    }
-
-    fun selectLyricsProviderResult(
-        songId: String,
-        result: LyricsProviderResult,
-    ) {
-        lyricsRequestCacheOnly = false
-        val requestId = ++lyricsRequestId
-        val previousFetchJob = lyricsFetchJob
-        val previousRetimeJob = retimeLyricsJob
-        previousFetchJob?.cancel()
-        previousRetimeJob?.cancel()
-        _uiState.value.lyricsProviderSearch?.cancel()
-        _uiState.value =
-            _uiState.value.copy(
-                isLyricsLoading = false,
-                lyricsTranslationProgress = LyricsTranslationProgress(),
-            )
-        lyricsFetchJob =
-            viewModelScope.launch {
-                previousFetchJob?.join()
-                previousRetimeJob?.join()
-                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                val effectiveResult = lyricsRepository.selectProviderResult(songId, result)
-                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                val document =
-                    withContext(Dispatchers.Default) {
-                        LyricsUtils.parseMlxDocument(effectiveResult.lyrics)
-                    }
-                val parsed =
-                    document?.lines
-                        ?: withContext(Dispatchers.Default) {
-                            LyricsUtils.parseLyrics(effectiveResult.lyrics)
-                        }
-                val mlxSongwriters = document?.song?.songwriters.orEmpty()
-                val usable = lyricsRepository.withUsableTranslations(songId, parsed)
-                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                _uiState.value =
-                    _uiState.value.copy(
-                        lyrics = usable,
-                        lyricsAgents = document?.agents ?: emptyMap(),
-                        lyricsSongwriters = mlxSongwriters,
-                        lyricsMeta = document?.meta,
-                        rawLyrics = effectiveResult.lyrics,
-                        rawLyricsProvider = effectiveResult.providerName,
-                        lyricsUserSelected = true,
-                        lyricsProvider = lyricsProviderLabel(effectiveResult.providerName, document),
-                        manualAiTranslationEnabled = false,
-                        mvLyricsRetimed = false,
-                    )
-                if (mlxSongwriters.isEmpty()) {
-                    launch {
-                        val ytWriters = lyricsRepository.getSongwriters(songId)
-                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
-                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
-                        }
-                    }
-                }
-                val enriched = enrichLyrics(songId, parsed, requestId)
-                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
-                if (enriched != usable) {
-                    _uiState.value = _uiState.value.copy(lyrics = enriched)
-                }
-                retimeLyricsIfVideoModeActive(songId, requestId = requestId)
-            }
-    }
-
-    private suspend fun enrichLyrics(
-        songId: String,
-        entries: List<LyricsEntry>,
-        requestId: Long,
-        forceAiTranslation: Boolean = false,
-        allowRemoteTranslation: Boolean = true,
-        skipTranslationCache: Boolean = false,
-        onDictionaryPreparation: suspend () -> Unit = {},
-    ): List<LyricsEntry> {
-        try {
-            return lyricsRepository.enrichLyricsEntries(
-                songId,
-                entries,
-                forceAiTranslation,
-                allowRemoteTranslation && failedTranslationRequestId != requestId,
-                skipTranslationCache = skipTranslationCache,
-                onDictionaryPreparation = onDictionaryPreparation,
-                onTranslationProgress = { progress ->
-                    // The empty update comes before the translated lines are ready; the finally block below ends the progress instead.
-                    if (progress.isTranslating && isCurrentLyricsRequest(songId, requestId)) {
-                        _uiState.value = _uiState.value.copy(lyricsTranslationProgress = progress)
-                    }
-                },
-                onTranslationFailure = { failure ->
-                    if (isCurrentLyricsRequest(songId, requestId)) {
-                        failedTranslationRequestId = requestId
-                        _uiState.value =
-                            _uiState.value.copy(
-                                manualAiTranslationEnabled = false,
-                                lyricsTranslationProgress = LyricsTranslationProgress(outcome = LyricsTranslationOutcome.Failed(failure)),
-                            )
-                        translationFailures.trySend(failure)
-                    }
-                },
-                onTranslationNotNeeded = {
-                    if (isCurrentLyricsRequest(songId, requestId)) {
-                        _uiState.value =
-                            _uiState.value.copy(
-                                lyricsTranslationProgress =
-                                    _uiState.value.lyricsTranslationProgress.copy(outcome = LyricsTranslationOutcome.NothingToTranslate),
-                            )
-                    }
-                },
-            )
-        } finally {
-            if (isCurrentLyricsRequest(songId, requestId)) {
-                _uiState.value =
-                    _uiState.value.copy(lyricsTranslationProgress = _uiState.value.lyricsTranslationProgress.finished())
-            }
-        }
-    }
-
-    private fun resolveActiveLyricsOffsetVideoId(songId: String): String {
-        val currentSong = _uiState.value.currentSong
-        val useCounterpart = _uiState.value.isVideoModeActive && playerConnection.retimeLyricsOnVideoMode
-        return when {
-            currentSong?.isVideoSong == true -> currentSong.id
-            useCounterpart -> _uiState.value.mvVideoId ?: songId
-            else -> songId
-        }
-    }
-
-    private fun syncLyricsOffsetForVideoMode(
-        songId: String,
-        isVideoActive: Boolean,
-    ) {
-        viewModelScope.launch {
-            val targetId = resolveActiveLyricsOffsetVideoId(songId)
-            val offset = lyricsRepository.getLyricsOffset(targetId)
-            if (_uiState.value.currentSong?.id == songId && _uiState.value.isVideoModeActive == isVideoActive) {
-                _uiState.value = _uiState.value.copy(lyricsOffsetMs = offset)
-            }
-        }
-    }
+    private fun syncLyricsOffsetForVideoMode(songId: String, isVideoActive: Boolean) = Unit
 
     fun setLyricsOffset(
         songId: String,
@@ -2249,10 +1671,6 @@ class PlayerViewModel(
         val isQueueVisible: Boolean = false,
         val isVideoAvailable: Boolean = false,
         val isSubtitleActive: Boolean = false,
-        val mvVideoId: String? = null,
-        val mvPositionMap: CounterpartPositionMap? = null,
-        val counterpartTrackId: String? = null,
-        val mvLyricsRetimed: Boolean = false,
     ) {
         val isLive: Boolean get() = isResourceLive || currentSong?.isLive == true
     }
