@@ -508,9 +508,6 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
-        Settings.shared.autoDownloadOnLike = false
-        Settings.shared.autoDownloadSavedCollections = false
-        Settings.shared.autoDownloadPlaylistAdditions = false
         get<CoroutineScope>().launch(Dispatchers.IO) {
             SongLikeState.recoverDatabaseLikes(get<MusicDatabase>())
         }
@@ -539,12 +536,11 @@ class App :
                 .map { it.connected }
                 .distinctUntilChanged()
                 .collectLatest { connected ->
-                    if (connected) get<AudioCacheManager>().repairDownloadedArtwork()
                 }
         }
         get<CoroutineScope>().launch {
             val settings = Settings.shared
-            val location = Json.encodeToString(listOf(settings.audioCacheLocation, settings.downloadLocation, settings.customDownloadPath))
+            val location = settings.audioCacheLocation
             val now = System.currentTimeMillis()
             if (get<AudioCacheManager>().needsLegacyAudioImport() ||
                 startupMaintenanceDue(settings.androidLastStorageAudit, now, STORAGE_AUDIT_INTERVAL_MS) ||
