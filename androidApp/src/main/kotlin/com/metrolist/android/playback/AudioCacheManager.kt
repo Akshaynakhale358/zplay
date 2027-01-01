@@ -669,7 +669,7 @@ class AudioCacheManager(
             sabrPlaybackCache.clear()
             DirectPlaybackCache.clear(playbackCaptureDirectory(context))
             val mixCleared = AutomixCache.clear(context.cacheDir)
-            clearAudio(KIND_CACHE) && mixCleared
+            clearAudio() && mixCleared
         }
 
     private suspend fun clearAudio(kind: String) =
@@ -682,7 +682,7 @@ class AudioCacheManager(
         }
 
     // A corrupt cached file fails on every play; dropping it lets the next play stream and cache again.
-    suspend fun removeCorruptCache(songId: String): Boolean = removeAudio(songId, KIND_CACHE)
+    suspend fun removeCorruptCache(songId: String): Boolean = removeAudio(songId)
 
     suspend fun removeCache(
         songId: String,
@@ -694,14 +694,11 @@ class AudioCacheManager(
         return removed
     }
 
-    private suspend fun removeAudio(
-        songId: String,
-        kind: String,
-    ): Boolean =
+    private suspend fun removeAudio(songId: String): Boolean =
         withContext(Dispatchers.IO) {
             val removed =
                 storageLock.song(songId) {
-                    val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == kind } ?: return@song false
+                    val entry = database.dao().cachedAudio(songId)?.takeIf { it.kind == KIND_CACHE } ?: return@song false
                     deleteEntry(entry)
                 }
             removed
