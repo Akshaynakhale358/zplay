@@ -657,7 +657,7 @@ fun MobileApp(
     fun open(route: MobileRoute) {
         if (route is MobileRoute.ListenTogether && !Settings.shared.listenTogetherEnabled) return
         setPlayerVisible(false)
-        cancelVideoLookup()
+
         containers.pendingPopup = null
         val currentLyricsSettingsEntry =
             routeStack.lastOrNull()?.takeIf { entry ->
@@ -687,7 +687,7 @@ fun MobileApp(
     }
 
     fun back() {
-        cancelVideoLookup()
+
         dismissKeyboard()
         containers.pendingPopup = null
         if (routeStack.isNotEmpty()) routeStack.removeAt(routeStack.lastIndex)
@@ -695,7 +695,7 @@ fun MobileApp(
 
     fun selectTab(route: MobileRoute) {
         setPlayerVisible(false)
-        cancelVideoLookup()
+
         dismissKeyboard()
         if (selectedTab == route && routeStack.isEmpty()) {
             when (route) {
@@ -823,7 +823,7 @@ fun MobileApp(
 
     LaunchedEffect(visibleTabRoutes) {
         if (selectedTab !in visibleTabRoutes) {
-            cancelVideoLookup()
+
             selectedTab = visibleTabRoutes.first()
         }
     }
@@ -1329,11 +1329,11 @@ fun MobileApp(
                                     uiState = searchState,
                                     text = searchScreenText(),
                                     onQueryChange = { query ->
-                                        cancelVideoLookup()
+
                                         searchViewModel.onQueryChange(query)
                                     },
                                     onSearch = { query ->
-                                        cancelVideoLookup()
+
                                         resolveMobilePodcastBrowseLink(query)?.let { route ->
                                             open(route)
                                             return@SearchScreen
@@ -1364,7 +1364,7 @@ fun MobileApp(
                                         }
                                     },
                                     onBack = {
-                                        cancelVideoLookup()
+
                                         searchViewModel.resetSearch()
                                     },
                                     onItemClick = { item ->
@@ -1374,18 +1374,18 @@ fun MobileApp(
                                     onItemLongClick = { menuItem = MobileMenuSelection(it) },
                                     onSongSave = { playlistWorkflow.select(it) },
                                     onHistoryItemClick = { query ->
-                                        cancelVideoLookup()
+
                                         searchViewModel.searchFromHistory(query)
                                     },
                                     onHistoryItemInsert = { query ->
-                                        cancelVideoLookup()
+
                                         searchViewModel.onQueryChange(query)
                                         searchFocusRequester.requestFocus()
                                         keyboardController?.show()
                                     },
                                     onClearHistory = searchViewModel::clearSearchHistory,
                                     onFilterSelected = { filter ->
-                                        cancelVideoLookup()
+
                                         if (filter == null) {
                                             searchViewModel.clearFilter()
                                         } else {

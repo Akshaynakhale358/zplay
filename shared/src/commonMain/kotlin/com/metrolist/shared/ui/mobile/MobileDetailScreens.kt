@@ -449,7 +449,6 @@ internal fun MobilePlaylistScreen(
     onMoreOptions: (PlaylistItem) -> Unit,
     onEdit: (PlaylistItem) -> Unit,
     onSongMenu: (song: SongItem, playlistTitle: String) -> Unit,
-    onDownload: (List<SongItem>) -> Unit,
     onAddToPlaylist: (List<SongItem>) -> Unit,
     onSwipeFeedback: (String) -> Unit,
     onSongSwipeFeedback: (String) -> Unit,
@@ -917,7 +916,6 @@ internal fun MobilePlaylistScreen(
                         },
                         onPlayNext = { playbackController.playNext(selectedSongs.fromPlaylist(playlistId, playlist.title)) },
                         onAddToQueue = { playbackController.addToQueue(selectedSongs.fromPlaylist(playlistId, playlist.title)) },
-                        onDownload = { onDownload(selectedSongs) },
                         onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
                         onRemove =
                             if (canEdit) {
