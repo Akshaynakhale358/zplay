@@ -21,7 +21,7 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 internal fun Song.isAvailableOffline(availableSongIds: Set<String>?): Boolean =
-    song.isLocal || if (availableSongIds != null) id in availableSongIds else song.isDownloaded || song.isCached
+    song.isLocal || if (availableSongIds != null) id in availableSongIds else song.isCached
 
 private suspend fun DatabaseDao.unlinkedArtistSongs(nameKey: String): List<Song> =
     unlinkedArtists()
