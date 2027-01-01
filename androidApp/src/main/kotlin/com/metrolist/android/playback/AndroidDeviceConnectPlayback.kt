@@ -59,7 +59,6 @@ internal fun shouldClearPersistedPlaybackForControllerState(
 internal class AndroidDeviceConnectPlayback(
     private val player: AndroidPlaybackPlayer,
     private val queue: AndroidQueueCoordinator,
-    private val video: AndroidVideoModeController,
     private val transitions: AndroidQueueTransitions,
     private val scrobbleManager: ScrobbleManager,
     private val history: AndroidListeningHistory,
@@ -203,17 +202,11 @@ internal class AndroidDeviceConnectPlayback(
                 if (song == null) {
                     player.stop()
                 } else if (trackChanged) {
-                    video.clearVideoMode()
                     player.pause()
-                    val wantVideo =
-                        shouldRequestQueueVideo(
-                            isVideoSong = song.isVideoSong,
-                            videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                        )
                     val started =
                         queue.withQueueLoading(isPlaybackLoading = true) {
                             val resource =
-                                fetchPlaybackResource(song, wantVideo)
+                                fetchPlaybackResource(song, false)
                                     ?: throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                             if (playbackReleased || !shouldCommit()) return@withQueueLoading false
                             player.prepareAndPlay(
@@ -229,12 +222,7 @@ internal class AndroidDeviceConnectPlayback(
                     if (playbackReleased || !shouldCommit()) return@withContext
                     if (!started) throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                     if (desired.playing) player.resume() else player.pause()
-                    val hasVideo =
-                        shouldActivateQueueVideoMode(
-                            videoRequested = wantVideo,
-                            resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
-                        )
-                    video.onQueuePlaybackStarted(song, hasVideo, player.currentPlaybackResource.value)
+
                 } else {
                     if (abs(player.getRealtimePositionMs() - targetPosition()) >
                         150L
