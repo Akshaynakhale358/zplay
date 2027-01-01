@@ -490,7 +490,7 @@ object SongCacheManager {
                     val minimumBytes = if (image) 256L else 1024L
                     if (total < minimumBytes || (expected != null && total != expected)) return@execute null
                     if (!image && reserveCacheBytes(total, completedTemporaryBytes = total) < total) return@execute null
-                    if (!DownloadManager.promoteTempFile(pendingFile, destination, minimumBytes)) return@execute null
+                    if (!promoteTempFile(pendingFile, destination, minimumBytes)) return@execute null
                     destination
                 }
         } catch (e: CancellationException) {
@@ -618,7 +618,7 @@ object SongCacheManager {
         try {
             if (reserveCacheBytes(size) < size) return null
             if (!DirectPlaybackCache.copyComplete(resource, pending)) return null
-            if (!DownloadManager.promoteTempFile(pending, destination, 1024L)) return null
+            if (!promoteTempFile(pending, destination, 1024L)) return null
             return destination
         } finally {
             pending.delete()
@@ -642,7 +642,7 @@ object SongCacheManager {
             downloadSabrAudio(resource, pending, maxBytes = maxBytes, awaitReady = awaitReady)
             val size = pending.length()
             if (reserveCacheBytes(size, completedTemporaryBytes = size) < size) throw IOException("Audio exceeds cache budget")
-            if (!DownloadManager.promoteTempFile(pending, destination, 1024L)) {
+            if (!promoteTempFile(pending, destination, 1024L)) {
                 throw IOException("Audio cache promotion failed")
             }
             return destination
@@ -675,7 +675,7 @@ object SongCacheManager {
                         return@launch
                     }
                     awaitReady()
-                    downloadMutex.withLock {
+                    cacheWriteMutex.withLock {
                         var audio: File? = null
                         var thumbnail: File? = null
                         try {
