@@ -37,8 +37,6 @@ import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.LegacyInstallMigration
-import com.metrolist.android.onboarding.OnboardingManager
-import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlayerConnection
@@ -131,8 +129,6 @@ class App :
 
     val playbackNetworkMonitor by lazy { GlobalPlaybackNetworkMonitor(this) }
 
-    lateinit var onboardingManager: OnboardingManager
-        private set
     lateinit var legacyInstallMigration: LegacyInstallMigration
         private set
 
@@ -236,7 +232,7 @@ class App :
                             AppUpdateManager.ensureNotificationChannel(this@App)
                             AndroidPlaylistImportNotifier.ensureChannel(this@App)
                             // Open Room under startup recovery before background observers race to configure the journal.
-                            if (onboardingManager.isComplete) get<MusicDatabase>().useReaderConnection { }
+                            get<MusicDatabase>().useReaderConnection { }
                             Snapshot.withMutableSnapshot {
                                 migrateLegacyEqualizerProfiles()
                                 EqualizerProfiles.ensureDefaultProfile()
@@ -246,7 +242,7 @@ class App :
                             Snapshot.withMutableSnapshot { SongLikeState.initialize() }
                             AuthManager().restorePersistedSession()
                         }
-                        if (onboardingManager.isComplete) startDatabaseDependentServices()
+                        startDatabaseDependentServices()
                     },
                 )
                 restoringBackup = false
@@ -363,7 +359,6 @@ class App :
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
         get<ClientHealthTracker>()
         hadLegacyInstallationAtStartup = legacyInstallation
-        onboardingManager = OnboardingManager(this, hadLegacyInstallationAtStartup)
         if (hadLegacyInstallationAtStartup) {
             Settings.shared.migrateLegacyV13AccountSettings()
             // A cold MusicService bind may already have loaded the accounts before the migration ran.
@@ -390,8 +385,8 @@ class App :
         LastFM.renderedPageLoader = LastFmGalleryBrowser::load
         AppLocale.sync(this)
         applyTvContinuePlaybackDefault()
-        setPlaybackServicesEnabled(onboardingManager.isComplete)
-        if (onboardingManager.isComplete) SentryManager.initialize(this)
+        setPlaybackServicesEnabled(true)
+        SentryManager.initialize(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
@@ -462,30 +457,6 @@ class App :
             Settings.shared.sentryEnabled = false
             preferences.edit { putBoolean("telemetry_consent_v1", true) }
         }
-    }
-
-    private fun applyTvContinuePlaybackDefault() {
-        val preferences = getSharedPreferences("metrolist_onboarding", MODE_PRIVATE)
-        val applied = preferences.getBoolean("tv_continue_playback_default_v1", false)
-        if (
-            shouldApplyTvContinuePlaybackDefault(
-                isTv = { isAndroidTv() },
-                hasLegacyInstallation = hadLegacyInstallationAtStartup,
-                onboardingComplete = onboardingManager.isComplete,
-                migrationApplied = applied,
-            )
-        ) {
-            Settings.shared.resumeOnOpenMode = ResumeOnOpenMode.ASK
-            preferences.edit { putBoolean("tv_continue_playback_default_v1", true) }
-        }
-    }
-
-    fun completeOnboarding(sendCrashReports: Boolean) {
-        if (isAndroidCrashReportingAvailable()) Settings.shared.sentryEnabled = sendCrashReports
-        onboardingManager.complete()
-        setPlaybackServicesEnabled(true)
-        SentryManager.initialize(this)
-        startDatabaseDependentServices()
     }
 
     private fun setPlaybackServicesEnabled(enabled: Boolean) {
