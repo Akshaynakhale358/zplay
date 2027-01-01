@@ -78,14 +78,9 @@ import com.metrolist.shared.generated.resources.profile
 import com.metrolist.shared.generated.resources.sample_rate
 import com.metrolist.shared.generated.resources.sample_rate_value
 import com.metrolist.shared.generated.resources.source
-import com.metrolist.shared.generated.resources.statistics
 import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.generated.resources.title
-import com.metrolist.shared.generated.resources.total_listening
-import com.metrolist.shared.generated.resources.total_time_listening
 import com.metrolist.shared.generated.resources.upload_date
-import com.metrolist.shared.generated.resources.video_stats_resolution
-import com.metrolist.shared.generated.resources.video_stats_video_codec
 import com.metrolist.shared.generated.resources.views
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.generated.resources.yes
@@ -98,7 +93,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.components.playbackMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.screens.statisticsDuration
 import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.theme.currentAppLocaleList
 import com.metrolist.shared.ui.tv.PointerSelectionContainer
@@ -134,7 +128,6 @@ fun SongDetailsContent(
         val numbers = remember(languageTag) { StatisticsFormatter(languageTag) }
         val runtimeResource = playbackResource?.takeIf { it.videoId == song.id }
         val localSong by remember(database, song.id) { database.dao().song(song.id) }.collectAsState(initial = null)
-        val listeningStats by remember(database, song.id) { database.dao().songListeningTotals(song.id) }.collectAsState(initial = null)
         var playerInformation by remember { mutableStateOf<SongPlayerInformation?>(null) }
         var watchInformation by remember { mutableStateOf<SongWatchInformation?>(null) }
         var playerInformationLoading by remember { mutableStateOf(!song.isLocal) }
@@ -258,26 +251,8 @@ fun SongDetailsContent(
                 song.libraryRemoveToken?.let {
                     add(stringResource(Res.string.detail_remove_token) to stringResource(Res.string.detail_available))
                 }
-                runtimeResource?.let { resource ->
-                    if (resource.videoWidth != null && resource.videoHeight != null) {
-                        add(stringResource(Res.string.video_stats_resolution) to "${resource.videoWidth} × ${resource.videoHeight}")
-                    }
-                    resource.videoCodecs?.takeIf { it.isNotBlank() }?.let { add(stringResource(Res.string.video_stats_video_codec) to it) }
-                }
             }
 
-        val statistics =
-            if (listeningStats?.playCount == 0) {
-                emptyList()
-            } else {
-                listOf(
-                    stringResource(Res.string.total_listening) to
-                        listeningStats?.let {
-                            pluralStringResource(Res.plurals.listening_times, it.playCount, numbers.number(it.playCount.toLong()))
-                        },
-                    stringResource(Res.string.total_time_listening) to listeningStats?.let { statisticsDuration(it.playTimeMs) },
-                )
-            }
         val information =
             buildList {
                 fun addValue(
@@ -314,7 +289,6 @@ fun SongDetailsContent(
             }
         val sections =
             listOf(
-                Triple(stringResource(Res.string.statistics), MetrolistIcons.Outlined.BarChart, statistics),
                 Triple(stringResource(Res.string.details), MetrolistIcons.Outlined.Info, details),
                 Triple(stringResource(Res.string.about), MetrolistIcons.Outlined.Description, information),
             ).filter { it.third.isNotEmpty() }
