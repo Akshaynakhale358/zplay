@@ -28,9 +28,7 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.animated_artwork_cache
 import com.metrolist.shared.generated.resources.cache_size_warning_message
 import com.metrolist.shared.generated.resources.cache_size_warning_title
-import com.metrolist.shared.generated.resources.cached_resolutions
 import com.metrolist.shared.generated.resources.calculating
-import com.metrolist.shared.generated.resources.change_folder
 import com.metrolist.shared.generated.resources.clear
 import com.metrolist.shared.generated.resources.clear_animated_artwork_cache
 import com.metrolist.shared.generated.resources.clear_animated_artwork_cache_dialog
@@ -45,7 +43,6 @@ import com.metrolist.shared.generated.resources.enable_song_cache_desc
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.image_cache
-import com.metrolist.shared.generated.resources.library_offline_songs
 import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
 import com.metrolist.shared.generated.resources.max_image_cache_size
 import com.metrolist.shared.generated.resources.max_song_cache_size
@@ -318,7 +315,6 @@ fun StorageSettingsScreen(
                     onClickLabel = clearAnimated,
                 )
 
-            }
             }
             DesktopStorageSection(songTitle, listOf("song", "cache")) {
                 StorageSettingRow(
