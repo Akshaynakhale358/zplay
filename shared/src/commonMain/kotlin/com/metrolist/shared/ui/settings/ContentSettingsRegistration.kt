@@ -332,13 +332,6 @@ internal fun SettingsUiRegistryBuilder.registerContentSettings(host: SharedSetti
                 settings.showLikedPlaylist = it
             }
             switch(
-                "showDownloaded",
-                stringResource(Res.string.appearance_show_downloaded_playlist),
-                checked = settings.showDownloadedPlaylist,
-            ) {
-                settings.showDownloadedPlaylist = it
-            }
-            switch(
                 "showTop",
                 stringResource(Res.string.appearance_show_top_playlist),
                 checked = settings.showTopPlaylist,
