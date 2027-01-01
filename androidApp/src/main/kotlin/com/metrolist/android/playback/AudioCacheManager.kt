@@ -665,11 +665,11 @@ class AudioCacheManager(
             clearAudio() && mixCleared
         }
 
-    private suspend fun clearAudio(kind: String) =
+    private suspend fun clearAudio() =
         withContext(Dispatchers.IO) {
             storageLock.all {
-                val failed = database.dao().cachedAudioByLastAccessed(kind).filterNot { deleteEntry(it) }
-                val swept = sweepInternalAudio(kind)
+                val failed = database.dao().cachedAudioByLastAccessed(KIND_CACHE).filterNot { deleteEntry(it) }
+                val swept = sweepInternalAudio()
                 failed.isEmpty() && swept
             }
         }
@@ -682,7 +682,7 @@ class AudioCacheManager(
         playbackInstanceId: Long = 0L,
     ): Boolean {
         manuallyRemovedCacheSongs[songId] = playbackInstanceId
-        val removed = removeAudio(songId, KIND_CACHE)
+        val removed = removeAudio(songId)
         if (!removed) manuallyRemovedCacheSongs.remove(songId, playbackInstanceId)
         return removed
     }
@@ -725,15 +725,13 @@ class AudioCacheManager(
                     error
                 }
             DirectPlaybackCache.reconcileDirectory(playbackCaptureDirectory(context))
-            listOf(KIND_CACHE).forEach { kind ->
-                database.dao().cachedAudioByLastAccessed(kind).forEach { candidate ->
+            database.dao().cachedAudioByLastAccessed(KIND_CACHE).forEach { candidate ->
                     if (audioMissing(candidate.filePath)) {
                         storageLock.song(candidate.songId) {
                             val entry = database.dao().cachedAudio(candidate.songId) ?: return@song
                             if (entry == candidate && audioMissing(entry.filePath)) deleteEntry(entry)
                         }
                     }
-                }
             }
             migrateSharedCacheWebm()
             storageLock.all {
