@@ -9,7 +9,6 @@ import com.metrolist.shared.auth.storedDelegatedSessionId
 import com.metrolist.shared.constants.AlbumFilter
 import com.metrolist.shared.constants.ArtistFilter
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.daos.SongSearchRow
 import com.metrolist.shared.db.daos.mapSavedPlaylistSongs
 import com.metrolist.shared.db.daos.matchesNormalizedQuery
@@ -28,7 +27,6 @@ import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.ArtistItem
 import com.metrolist.shared.model.ArtistTiny
-import com.metrolist.shared.model.BrowseItem
 import com.metrolist.shared.model.EpisodeItem
 import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
@@ -80,8 +78,6 @@ import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
-import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlin.concurrent.Volatile
