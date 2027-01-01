@@ -66,7 +66,6 @@ import com.metrolist.shared.model.playlistOccurrenceKey
 import com.metrolist.shared.model.playlistSearchIndices
 import com.metrolist.shared.model.sortedForPlaylist
 import com.metrolist.shared.model.toSongItem
-import com.metrolist.shared.model.withDownloadsPlayable
 import com.metrolist.shared.model.withPlayedUpdate
 import com.metrolist.shared.model.withSavedUpdate
 import com.metrolist.shared.playback.fromPlaylist
@@ -138,11 +137,9 @@ internal fun MobileAlbumScreen(
     onSongMenu: (SongItem) -> Unit,
     onSwipeFeedback: (String) -> Unit,
     onSongSwipeFeedback: (String) -> Unit,
-    onDownload: (List<SongItem>) -> Unit,
     onAddToPlaylist: (List<SongItem>) -> Unit,
     modifier: Modifier = Modifier,
     bottomContentPadding: Dp = 0.dp,
-    downloadedSongIds: Set<String> = emptySet(),
 ) {
     val isFavorite by remember(albumId) { AlbumLikeState.albumLiked(albumId) }.collectAsState(false)
     val favoriteErrorText = stringResource(Res.string.error_occurred)
@@ -183,11 +180,7 @@ internal fun MobileAlbumScreen(
         else -> {
             val loaded = albumPage
             val resolvedPage =
-                remember(loaded, blockedVersion, downloadedSongIds) {
-                    BlockedContent.filterAlbumPage(loaded).let {
-                        it.copy(songs = it.songs.withDownloadsPlayable(downloadedSongIds))
-                    }
-                }
+                remember(loaded, blockedVersion) { BlockedContent.filterAlbumPage(loaded) }
             val (page, occurrenceKeys) =
                 remember(resolvedPage) {
                     val keys =
@@ -261,7 +254,6 @@ internal fun MobileAlbumScreen(
                         onSelectAll = { selection.toggleAll(allIds) },
                         onPlayNext = { playbackController.playNext(selectedSongs) },
                         onAddToQueue = { playbackController.addToQueue(selectedSongs) },
-                        onDownload = { onDownload(selectedSongs) },
                         onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
                     )
                 },
