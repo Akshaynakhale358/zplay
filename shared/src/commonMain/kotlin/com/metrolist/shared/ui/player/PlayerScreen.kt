@@ -1195,7 +1195,7 @@ fun PlayerScreen(
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
     val isImmersive = Settings.shared.immersivePlayer
-    val allowArtworkExpansion = !isImmersive || !isLandscape || uiState.isVideoModeActive
+    val allowArtworkExpansion = !isImmersive || !isLandscape
     val isFullscreen = uiState.isFullscreen && allowArtworkExpansion
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val artworkRequestSize = playerArtworkRequestSize(windowSize, playerThumbnailStyle, isFullscreen)
