@@ -9,6 +9,7 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.AlbumLikeToggleAlreadyInProgressException
 import com.metrolist.shared.state.GlobalYouTubeRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -40,17 +41,11 @@ class AlbumViewModel(
     ) {
         if (savingFavorite) return
         savingFavorite = true
-        val cursor =
-            shared.albumPage.value
-                ?.takeIf { it.album.id == album.id }
-                ?.playlistPage
-                ?.takeIf { it.hasMore }
         AlbumLikeState.toggleAlbumLike(album, songs) { result ->
             savingFavorite = false
             result
                 .onSuccess { liked ->
                     if (shared.selectedAlbumId.value == album.id) _isFavorite.value = liked
-
                 }.onFailure {
                     if (it !is AlbumLikeToggleAlreadyInProgressException) _favoriteFailed.value = true
                 }

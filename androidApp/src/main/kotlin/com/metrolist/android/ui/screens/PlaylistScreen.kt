@@ -931,7 +931,6 @@ fun PlaylistScreen(
                         } else {
                             null
                         },
-                    downloadedSongIds = downloadedSongIds,
                     searchQuery = searchQuery,
                     onSearchQueryChange = { searchQuery = it },
                     onEditTransition =
