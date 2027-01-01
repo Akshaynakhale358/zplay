@@ -239,253 +239,253 @@ fun PlayerMenu(
         scrollContent = false,
         sheetState = menuSheetState,
     ) {
-            val motion = rememberNavigationMotion()
-            NavigationBackHandler(enabled = showPlaybackSpeed && !isTv) { showPlaybackSpeed = false }
-            AnimatedContent(
-                targetState = showPlaybackSpeed,
-                transitionSpec = { motion.transition(isPop = !targetState) },
-                label = "playerMenuTempoPitch",
-            ) { playbackSpeedPage ->
-                Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
-                    if (playbackSpeedPage) {
-                        PlaybackSpeedPage(
-                            speed = playbackSpeed,
-                            onSpeedChange = onPlaybackSpeedChange,
-                            pitch = playbackPitch,
-                            onPitchChange = onPlaybackPitchChange,
-                            speedEnabled = !isInListenTogetherRoom,
-                            varispeed = Settings.shared.varispeed,
-                            onBack = { showPlaybackSpeed = false },
-                        )
-                    } else {
-                        LazyColumn(
-                            modifier =
-                                Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding =
-                                PaddingValues(
-                                    bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
-                                ),
-                        ) {
-                            item {
-                                ExpressiveMediaMenuHeader(
-                                    title = songTitle,
-                                    subtitle = artistName,
-                                    thumbnail = thumbnail,
-                                    thumbnailAspectRatio = currentSong?.toSongItem()?.previewAspectRatio ?: 1f,
-                                    subtitleLinks =
-                                        artistLinksText(currentSong?.artists.orEmpty()) {
-                                            onNavigateToArtist(it)
-                                            onDismiss()
-                                        },
-                                )
-                            }
+        val motion = rememberNavigationMotion()
+        NavigationBackHandler(enabled = showPlaybackSpeed && !isTv) { showPlaybackSpeed = false }
+        AnimatedContent(
+            targetState = showPlaybackSpeed,
+            transitionSpec = { motion.transition(isPop = !targetState) },
+            label = "playerMenuTempoPitch",
+        ) { playbackSpeedPage ->
+            Box(Modifier.blockInput(!transition.acceptsInput(EnterExitState.Visible))) {
+                if (playbackSpeedPage) {
+                    PlaybackSpeedPage(
+                        speed = playbackSpeed,
+                        onSpeedChange = onPlaybackSpeedChange,
+                        pitch = playbackPitch,
+                        onPitchChange = onPlaybackPitchChange,
+                        speedEnabled = !isInListenTogetherRoom,
+                        varispeed = Settings.shared.varispeed,
+                        onBack = { showPlaybackSpeed = false },
+                    )
+                } else {
+                    LazyColumn(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        contentPadding =
+                            PaddingValues(
+                                bottom = 8.dp + WindowInsets.systemBars.asPaddingValues().calculateBottomPadding(),
+                            ),
+                    ) {
+                        item {
+                            ExpressiveMediaMenuHeader(
+                                title = songTitle,
+                                subtitle = artistName,
+                                thumbnail = thumbnail,
+                                thumbnailAspectRatio = currentSong?.toSongItem()?.previewAspectRatio ?: 1f,
+                                subtitleLinks =
+                                    artistLinksText(currentSong?.artists.orEmpty()) {
+                                        onNavigateToArtist(it)
+                                        onDismiss()
+                                    },
+                            )
+                        }
 
-                            if (extraActions.isNotEmpty()) {
-                                item { PlayerMenuActionGroup(actions = extraActions) }
-                            }
+                        if (extraActions.isNotEmpty()) {
+                            item { PlayerMenuActionGroup(actions = extraActions) }
+                        }
 
-                            item {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(28.dp),
-                                    colors =
-                                        CardDefaults.cardColors(
-                                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        ),
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(28.dp),
+                                colors =
+                                    CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    ),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(20.dp),
-                                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    Text(
+                                        text = stringResource(Res.string.volume),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                    )
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        Text(
-                                            text = stringResource(Res.string.volume),
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
+                                        val percentSymbol = stringResource(Res.string.percent_symbol)
+                                        val volumeLabelStyle =
+                                            MaterialTheme.typography.labelLarge.copy(
+                                                fontWeight = FontWeight.Bold,
+                                                fontFeatureSettings = "tnum",
+                                            )
+                                        val textMeasurer = rememberTextMeasurer()
+                                        val volumeLabelWidth =
+                                            with(LocalDensity.current) {
+                                                textMeasurer
+                                                    .measure(100.toString() + percentSymbol, volumeLabelStyle)
+                                                    .size.width
+                                                    .toDp()
+                                            }
+                                        val sliderState = rememberSliderState(value = volume)
+                                        sliderState.value = volume
+                                        Slider(
+                                            state = sliderState,
+                                            onValueChange = onVolumeChange,
+                                            modifier = Modifier.weight(1f),
+                                            colors =
+                                                SliderDefaults.colors(
+                                                    thumbColor = appColorScheme.primary,
+                                                    activeTrackColor = appColorScheme.primary,
+                                                    inactiveTrackColor = appColorScheme.onSurfaceVariant.copy(alpha = 0.3f),
+                                                ),
                                         )
 
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                        ) {
-                                            val percentSymbol = stringResource(Res.string.percent_symbol)
-                                            val volumeLabelStyle =
-                                                MaterialTheme.typography.labelLarge.copy(
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFeatureSettings = "tnum",
-                                                )
-                                            val textMeasurer = rememberTextMeasurer()
-                                            val volumeLabelWidth =
-                                                with(LocalDensity.current) {
-                                                    textMeasurer
-                                                        .measure(100.toString() + percentSymbol, volumeLabelStyle)
-                                                        .size.width
-                                                        .toDp()
-                                                }
-                                            val sliderState = rememberSliderState(value = volume)
-                                            sliderState.value = volume
-                                            Slider(
-                                                state = sliderState,
-                                                onValueChange = onVolumeChange,
-                                                modifier = Modifier.weight(1f),
-                                                colors =
-                                                    SliderDefaults.colors(
-                                                        thumbColor = appColorScheme.primary,
-                                                        activeTrackColor = appColorScheme.primary,
-                                                        inactiveTrackColor = appColorScheme.onSurfaceVariant.copy(alpha = 0.3f),
-                                                    ),
-                                            )
-
-                                            Text(
-                                                text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + percentSymbol,
-                                                modifier = Modifier.width(volumeLabelWidth),
-                                                style = volumeLabelStyle,
-                                                textAlign = TextAlign.End,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                        }
+                                        Text(
+                                            text = (volume.coerceIn(0f, 1f) * 100).roundToInt().toString() + percentSymbol,
+                                            modifier = Modifier.width(volumeLabelWidth),
+                                            style = volumeLabelStyle,
+                                            textAlign = TextAlign.End,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
                                     }
                                 }
                             }
+                        }
 
-                            item {
-                                PlayerMenuPrimaryActions(
-                                    actions =
-                                        songPrimaryActions(
-                                            onDismiss = onDismiss,
-                                            isGuest = isGuest,
-                                            onStartRadio = currentSong?.let { song -> { playerViewModel.startRadio(song.toSongItem()) } },
-                                            onAddToPlaylist = {
-                                                currentSong?.toSongItem()?.let { song ->
-                                                    addToPlaylist(listOf(song))
-                                                    onDismiss()
-                                                }
-                                            },
-                                            onShare = playerViewModel::shareSong,
-                                            onAltShare = { playerViewModel.copySongLink() },
-                                        ),
-                                )
-                            }
-
-                            if (isGuest) {
-                                item {
-                                    PlayerMenuActionGroup(
-                                        actions =
-                                            listOf(
-                                                suggestToHostMenuAction(onDismiss) {
-                                                    currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
-                                                    Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
-                                                },
-                                            ),
-                                    )
-                                }
-                            }
-
-                            deleteUploadAction?.let { action ->
-                                item { PlayerMenuActionGroup(actions = listOf(action)) }
-                            }
-
-                            item {
-                                PlayerMenuActionGroup(
-                                    actions =
-                                        buildList {
-                                            artistAction?.let(::add)
-                                            albumNavigationMenuAction(
-                                                onDismiss,
-                                                currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
-                                                currentSong?.album?.takeIf { it.isNotBlank() },
-                                            )?.let(::add)
-                                            add(
-                                                PlayerMenuAction(
-                                                    icon = MetrolistIcons.Outlined.Info,
-                                                    title = stringResource(Res.string.song_details),
-                                                    onClick = onShowSongDetails,
-                                                ),
-                                            )
+                        item {
+                            PlayerMenuPrimaryActions(
+                                actions =
+                                    songPrimaryActions(
+                                        onDismiss = onDismiss,
+                                        isGuest = isGuest,
+                                        onStartRadio = currentSong?.let { song -> { playerViewModel.startRadio(song.toSongItem()) } },
+                                        onAddToPlaylist = {
+                                            currentSong?.toSongItem()?.let { song ->
+                                                addToPlaylist(listOf(song))
+                                                onDismiss()
+                                            }
                                         },
-                                )
-                            }
+                                        onShare = playerViewModel::shareSong,
+                                        onAltShare = { playerViewModel.copySongLink() },
+                                    ),
+                            )
+                        }
 
+                        if (isGuest) {
                             item {
                                 PlayerMenuActionGroup(
                                     actions =
-                                        buildList {
-                                            dislikeMenuAction(
-                                                isDisliked,
-                                                onDismiss,
-                                                onDislike = {
-                                                    playerViewModel.toggleDislikeCurrentSong()
-                                                    Toast
-                                                        .makeText(
-                                                            context,
-                                                            if (isDisliked) removedDislikeText else dislikedText,
-                                                            Toast.LENGTH_SHORT,
-                                                        ).show()
-                                                },
-                                            )?.let(::add)
-                                            blockArtistMenuAction(
-                                                onDismiss,
-                                                onBlockArtist =
-                                                    firstArtistId?.let {
-                                                        {
-                                                            playerViewModel.blockCurrentArtist()
-                                                            Toast.makeText(context, blockedArtistText, Toast.LENGTH_SHORT).show()
-                                                        }
-                                                    },
-                                                description = artistName,
-                                            )?.let(::add)
-                                        },
-                                )
-                            }
-
-                            if (Settings.shared.listenTogetherEnabled) {
-                                item {
-                                    PlayerMenuActionGroup(
-                                        actions =
-                                            listOf(
-                                                PlayerMenuAction(
-                                                    icon = MetrolistIcons.Default.Groups,
-                                                    title = stringResource(Res.string.listen_together),
-                                                    onClick = {
-                                                        onDismiss()
-                                                        onNavigateToListenTogether()
-                                                    },
-                                                ),
-                                            ),
-                                    )
-                                }
-                            }
-
-                            item {
-                                PlayerMenuActionGroup(
-                                    actions =
-                                        listOfNotNull(
-                                            equalizerMenuAction(onOpen = {
-                                                if (isTv) {
-                                                    showEqualizer = true
-                                                } else {
-                                                    coroutineScope.launch {
-                                                        if (menuSheetState.hide()) showEqualizer = true
-                                                    }
-                                                }
-                                            }),
-                                            tempoPitchMenuAction(Settings.shared.varispeed) { showPlaybackSpeed = true },
-                                            playerSession?.takeUnless { isGuest || hasSleepTimerButton }?.let {
-                                                PlayerMenuAction(
-                                                    icon = MetrolistIcons.Outlined.Bedtime,
-                                                    title = stringResource(Res.string.sleep_timer),
-                                                    onClick = { showSleepTimer = true },
-                                                )
+                                        listOf(
+                                            suggestToHostMenuAction(onDismiss) {
+                                                currentSong?.toSongItem()?.let { AndroidListenTogetherManager.suggestTrack(it) }
+                                                Toast.makeText(context, suggestedToHostText, Toast.LENGTH_SHORT).show()
                                             },
                                         ),
                                 )
                             }
                         }
+
+                        deleteUploadAction?.let { action ->
+                            item { PlayerMenuActionGroup(actions = listOf(action)) }
+                        }
+
+                        item {
+                            PlayerMenuActionGroup(
+                                actions =
+                                    buildList {
+                                        artistAction?.let(::add)
+                                        albumNavigationMenuAction(
+                                            onDismiss,
+                                            currentSong?.albumId?.let { albumId -> { onNavigateToAlbum(albumId) } },
+                                            currentSong?.album?.takeIf { it.isNotBlank() },
+                                        )?.let(::add)
+                                        add(
+                                            PlayerMenuAction(
+                                                icon = MetrolistIcons.Outlined.Info,
+                                                title = stringResource(Res.string.song_details),
+                                                onClick = onShowSongDetails,
+                                            ),
+                                        )
+                                    },
+                            )
+                        }
+
+                        item {
+                            PlayerMenuActionGroup(
+                                actions =
+                                    buildList {
+                                        dislikeMenuAction(
+                                            isDisliked,
+                                            onDismiss,
+                                            onDislike = {
+                                                playerViewModel.toggleDislikeCurrentSong()
+                                                Toast
+                                                    .makeText(
+                                                        context,
+                                                        if (isDisliked) removedDislikeText else dislikedText,
+                                                        Toast.LENGTH_SHORT,
+                                                    ).show()
+                                            },
+                                        )?.let(::add)
+                                        blockArtistMenuAction(
+                                            onDismiss,
+                                            onBlockArtist =
+                                                firstArtistId?.let {
+                                                    {
+                                                        playerViewModel.blockCurrentArtist()
+                                                        Toast.makeText(context, blockedArtistText, Toast.LENGTH_SHORT).show()
+                                                    }
+                                                },
+                                            description = artistName,
+                                        )?.let(::add)
+                                    },
+                            )
+                        }
+
+                        if (Settings.shared.listenTogetherEnabled) {
+                            item {
+                                PlayerMenuActionGroup(
+                                    actions =
+                                        listOf(
+                                            PlayerMenuAction(
+                                                icon = MetrolistIcons.Default.Groups,
+                                                title = stringResource(Res.string.listen_together),
+                                                onClick = {
+                                                    onDismiss()
+                                                    onNavigateToListenTogether()
+                                                },
+                                            ),
+                                        ),
+                                )
+                            }
+                        }
+
+                        item {
+                            PlayerMenuActionGroup(
+                                actions =
+                                    listOfNotNull(
+                                        equalizerMenuAction(onOpen = {
+                                            if (isTv) {
+                                                showEqualizer = true
+                                            } else {
+                                                coroutineScope.launch {
+                                                    if (menuSheetState.hide()) showEqualizer = true
+                                                }
+                                            }
+                                        }),
+                                        tempoPitchMenuAction(Settings.shared.varispeed) { showPlaybackSpeed = true },
+                                        playerSession?.takeUnless { isGuest || hasSleepTimerButton }?.let {
+                                            PlayerMenuAction(
+                                                icon = MetrolistIcons.Outlined.Bedtime,
+                                                title = stringResource(Res.string.sleep_timer),
+                                                onClick = { showSleepTimer = true },
+                                            )
+                                        },
+                                    ),
+                            )
+                        }
                     }
                 }
             }
+        }
     }
 }
 
