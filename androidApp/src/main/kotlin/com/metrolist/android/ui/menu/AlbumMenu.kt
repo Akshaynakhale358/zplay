@@ -14,7 +14,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.home_load_item_failed
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
@@ -32,7 +31,6 @@ fun AlbumMenu(
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,

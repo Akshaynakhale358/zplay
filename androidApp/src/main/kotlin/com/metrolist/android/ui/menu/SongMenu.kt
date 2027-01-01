@@ -41,7 +41,6 @@ import com.metrolist.shared.ui.components.isDislikedAsState
 import com.metrolist.shared.ui.components.rememberModalSheetState
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LocalContextMenuAnchor
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.SongMetadataEditorDialog
 import com.metrolist.shared.ui.menu.rememberDeleteUploadAction
@@ -67,7 +66,6 @@ fun SongMenu(
     onLike: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
     onAltShare: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
     onGoToAlbum: (() -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
