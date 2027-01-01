@@ -111,7 +111,7 @@ internal class ReadThroughAudio(
         val type =
             synchronized(lock) {
                 check(!closed && mayContinue()) { "Playback cache publication was invalidated" }
-                check(isCompleteAudioDownload(size, resource.contentLengthBytes?.takeIf { it > 0L }))
+                check(isCompletePlaybackAudio(size, resource.contentLengthBytes?.takeIf { it > 0L }))
                 mimeType
             }
         copy(type, size)
@@ -196,7 +196,7 @@ internal class ReadThroughAudio(
                                     )
                                 }
                             synchronized(lock) {
-                                check(isCompleteAudioDownload(result.total, total)) { "Captured audio length does not match" }
+                                check(isCompletePlaybackAudio(result.total, total)) { "Captured audio length does not match" }
                                 total = result.total
                                 mimeType = result.mimeType ?: mimeType
                                 request.metadata.complete(mimeType to result.total)
@@ -219,3 +219,8 @@ internal class ReadThroughAudio(
         }
     }
 }
+
+private fun isCompletePlaybackAudio(
+    actualBytes: Long,
+    expectedBytes: Long?,
+): Boolean = actualBytes > 0L && (expectedBytes == null || actualBytes == expectedBytes)
