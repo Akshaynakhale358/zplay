@@ -1001,6 +1001,32 @@ internal fun LandscapePlayerContent(
             }
         }
 
+        val overflowButton: @Composable () -> Unit = {
+            FilledIconButton(
+                onClick = {
+                    hapticManager.perform(HapticEvent.PRESS)
+                    onShowPlayerMenu()
+                },
+                shapes = IconButtonDefaults.shapes(shape = CircleShape),
+                colors =
+                    IconButtonDefaults.filledIconButtonColors(
+                        containerColor = playerInactiveControlContainerColor(),
+                        contentColor = playerControlContentColor(),
+                    ),
+                modifier =
+                    Modifier
+                        .size(if (compactHeight) 36.dp else 40.dp)
+                        .tvFocusHighlight(CircleShape, bringIntoView = false)
+                        .navigationPopupSource()
+                        .playerControlBlend(),
+            ) {
+                Icon(
+                    MetrolistIcons.Default.MoreVert,
+                    contentDescription = stringResource(Res.string.more_options),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
         // Title, artist and compact transport shown over the cover beside fullscreen lyrics.
         val overlayNowPlaying: @Composable (Modifier) -> Unit = { modifier ->
             Column(modifier) {
