@@ -984,11 +984,9 @@ internal fun LandscapePlayerContent(
         val startInset = playerSafeDrawing().asPaddingValues().calculateStartPadding(LocalLayoutDirection.current)
         val verticalPadding = if (compactHeight) 8.dp else LandscapePlayerVerticalPadding
         val topButtonSize = if (compactHeight) 36.dp else 40.dp
-        // Phones keep cast and the audio/video switch in the player menu; only TV has room for the switch on top.
-        val showTopVideoSwitch = showVideoButton && isTv
-        // Only the TV audio/video switcher sits above the controls.
-        val controlsTopPadding =
-            if (showTopCollapseButton && isTv && onClose != null) {
+        val controlsTopPadding = 0.dp
+
+        if (showTopCollapseButton && isTv && onClose != null) {
             onClose?.let { close ->
                 LandscapePlayerCollapseButton(
                     isClassic = isClassic,
