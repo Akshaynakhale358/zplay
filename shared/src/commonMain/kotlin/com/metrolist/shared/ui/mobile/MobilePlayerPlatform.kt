@@ -18,7 +18,6 @@ import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.deviceconnect.DcSyncState
 import com.metrolist.shared.deviceconnect.DeviceConnectManager
 import com.metrolist.shared.generated.resources.Res
@@ -50,7 +49,6 @@ import com.metrolist.shared.ui.equalizer.EqualizerDialog
 import com.metrolist.shared.ui.equalizer.MetroEqSheet
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.LyricsMenu
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheet
 import com.metrolist.shared.ui.menu.SongMetadataEditorDialog
 import com.metrolist.shared.ui.menu.equalizerMenuAction
@@ -71,8 +69,6 @@ import org.jetbrains.compose.resources.stringResource
 @OptIn(ExperimentalMaterial3Api::class)
 internal class MobilePlayerPlatform(
     private val database: MusicDatabase,
-    private val onDownloadSongs: (List<SongItem>) -> Unit,
-    private val onRemoveDownloads: (List<String>) -> Unit,
     private val onAddToPlaylist: (List<SongItem>) -> Unit,
     private val listenTogether: ListenTogetherManager,
     private val touchExplorationEnabled: Boolean,
@@ -87,7 +83,7 @@ internal class MobilePlayerPlatform(
     @Composable
     override fun rememberLyricsFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = lyricsFilePicker(onPicked)
 
-    override val supportsVideoPlayback = true
+    override val supportsVideoPlayback = false
     override val supportsCasting = supportsCasting || deviceConnect != null
 
     @Composable
@@ -173,7 +169,6 @@ internal class MobilePlayerPlatform(
         val uiState by viewModel.uiState.collectAsState()
         val song = uiState.currentSong?.toSongItem() ?: return onDismiss()
         val deleteUploadAction = rememberDeleteUploadAction(song, database, onDismiss)
-        val isDownloaded = song.id in downloadedSongIds()
         val playerSession = LocalPlayerSession.current
         val isGuest = isListenTogetherGuest()
         val controller = LocalPlaybackController.current
@@ -301,8 +296,8 @@ internal class MobilePlayerPlatform(
                         },
                     onStartRadio = { viewModel.startRadio(song) },
                     onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
-                    downloadState = downloadState(isDownloaded),
-                    onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownloadSongs(listOf(song)) },
+                    downloadState = null,
+                    onDownload = null,
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
@@ -473,13 +468,10 @@ internal class MobilePlayerPlatform(
     ) = ModalBottomSheet(onDismissRequest = onDismissRequest, content = content)
 
     @Composable
-    override fun downloadedSongIds(): Set<String> {
-        val downloaded by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }.collectAsState(emptyList())
-        return remember(downloaded) { downloaded.mapTo(mutableSetOf()) { it.songId } }
-    }
+    override fun downloadedSongIds(): Set<String> = emptySet()
 
     @Composable
-    override fun rememberSongDownloader(): (List<SongItem>) -> Unit = onDownloadSongs
+    override fun rememberSongDownloader(): (List<SongItem>) -> Unit = {}
 
     @Composable
     override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = onAddToPlaylist
@@ -501,7 +493,6 @@ internal class MobilePlayerPlatform(
         onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) {
-        val isDownloaded = song.id in downloadedSongIds()
         val playerSession = LocalPlayerSession.current
         val menuSheetState = rememberModalSheetState()
         val scope = rememberCoroutineScope()
@@ -530,8 +521,8 @@ internal class MobilePlayerPlatform(
                     onAltShare = onAltShare,
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
-                    downloadState = downloadState(isDownloaded),
-                    onDownload = { if (isDownloaded) onRemoveDownloads(listOf(song.id)) else onDownload() },
+                    downloadState = null,
+                    onDownload = null,
                     onShowDetails = {
                         scope.launch { if (menuSheetState.hide()) showDetails = true }
                     },
@@ -547,9 +538,6 @@ internal class MobilePlayerPlatform(
                 ),
         )
     }
-
-    private fun downloadState(isDownloaded: Boolean) =
-        if (isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
 
     override fun prepareListenTogetherQueueImport(
         title: String,
