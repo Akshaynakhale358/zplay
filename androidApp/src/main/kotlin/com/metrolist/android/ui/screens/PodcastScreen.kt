@@ -185,7 +185,6 @@ fun PodcastScreen(
             },
             onPlayNext = { playerConnection?.addToQueue(it.toSongItem(currentPage?.podcast?.title), playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(it.toSongItem(currentPage?.podcast?.title)) },
-            onDownload = null,
             onShare = { episode ->
                 context.shareText(ShareUrls.youtubeMusicSong(episode.id))
             },

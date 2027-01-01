@@ -47,7 +47,6 @@ fun PodcastScreen() {
             onToggleEpisodePlayed = PodcastState::setEpisodePlayed,
             onPlayNext = { PlayerState.playNext(it.toSongItem(page?.podcast?.title)) },
             onAddToQueue = { PlayerState.addToQueue(it.toSongItem(page?.podcast?.title)) },
-            onDownload = null,
             onShare = { AppState.copyToClipboard(ShareUrls.youtubeMusicSong(it.id)) },
             contentPadding = PaddingValues(bottom = 100.dp),
         )
