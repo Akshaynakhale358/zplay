@@ -268,7 +268,7 @@ class AudioCacheManager(
     private val client: OkHttpClient = sharedOkHttpClient,
 ) {
     private val audioArtwork = DownloadedArtwork(context)
-    private val activeDownloads = mutableSetOf<String>()
+    private val activeCacheTasks = mutableSetOf<String>()
     private val temporaryAudioIds = AtomicLong(0L)
     private val activeAudioFiles = mutableSetOf<File>()
     private val manuallyRemovedCacheSongs = ConcurrentHashMap<String, Long>()
@@ -280,7 +280,7 @@ class AudioCacheManager(
     suspend fun hasCachedAudio(songId: String): Boolean =
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext false
-            audioAvailable(entry.filePath)
+            entry.kind == KIND_CACHE && audioAvailable(entry.filePath)
         }
 
     suspend fun cachedSongIds(
@@ -294,7 +294,7 @@ class AudioCacheManager(
                 .dao()
                 .cachedAudio()
                 .first()
-                .filter { candidates == null || it.songId in candidates }
+                .filter { it.kind == KIND_CACHE && (candidates == null || it.songId in candidates) }
                 .map { entry ->
                     async(checks) { entry.songId.takeIf { audioAvailable(entry.filePath, readSpanProbe = readSpanProbe) } }
                 }.awaitAll()
@@ -307,7 +307,7 @@ class AudioCacheManager(
     ): Boolean =
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext false
-            audioAvailable(entry.filePath, readSpanProbe = readSpanProbe)
+            entry.kind == KIND_CACHE && audioAvailable(entry.filePath, readSpanProbe = readSpanProbe)
         }
 
     /**
@@ -343,7 +343,7 @@ class AudioCacheManager(
         localOnly: Boolean,
         forPlayer: Boolean,
     ): File? {
-        val entry = database.dao().cachedAudio(song.id)
+        val entry = database.dao().cachedAudio(song.id)?.takeIf { it.kind == KIND_CACHE }
         val path = entry?.filePath
         val indirect = path != null && (isContentUri(path) || LegacyAudioFile.fromPath(context, path) != null)
         val cached =
@@ -610,10 +610,10 @@ class AudioCacheManager(
         }
         if (removedAtInstance != null) manuallyRemovedCacheSongs.remove(targetSong.id, removedAtInstance)
         val existing = database.dao().cachedAudio(targetSong.id)
-        if (existing != null && audioAvailable(existing.filePath, readSpanProbe = true)) return@withContext
+        if (existing?.kind == KIND_CACHE && audioAvailable(existing.filePath, readSpanProbe = true)) return@withContext
 
-        synchronized(activeDownloads) {
-            if (!activeDownloads.add(targetSong.id)) return@withContext
+        synchronized(activeCacheTasks) {
+            if (!activeCacheTasks.add(targetSong.id)) return@withContext
         }
 
         try {
@@ -652,7 +652,7 @@ class AudioCacheManager(
             Timber.tag(TAG).w(e, "audio cache failed songId=%s", targetSong.id)
         } finally {
             synchronized(activeDownloads) {
-                activeDownloads.remove(targetSong.id)
+                activeCacheTasks.remove(targetSong.id)
             }
         }
     }
