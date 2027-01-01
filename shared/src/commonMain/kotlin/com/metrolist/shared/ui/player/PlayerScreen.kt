@@ -494,7 +494,6 @@ internal fun ArtworkSwipeBox(
     nextArtworkUrl: String?,
     previousSong: PlayerViewModel.QueueItemUiModel?,
     nextSong: PlayerViewModel.QueueItemUiModel?,
-    downloadedSongIds: Set<String>,
     trackKey: String?,
     trackArtworkUrl: String?,
     replacementArtworkReady: Boolean,
@@ -597,7 +596,6 @@ internal fun ArtworkSwipeBox(
                 coverColor,
                 // Text hugs the card's outer corner.
                 horizontalAlignment = if (side < 0) AbsoluteAlignment.Right else AbsoluteAlignment.Left,
-                isDownloaded = song.song?.id in downloadedSongIds,
                 modifier =
                     Modifier
                         .align(if (side < 0) AbsoluteAlignment.BottomRight else AbsoluteAlignment.BottomLeft)
@@ -2849,7 +2847,6 @@ fun PlayerScreen(
                                                     nextArtworkUrl = uiState.nextArtworkUrl(),
                                                     previousSong = uiState.previousQueueItem(),
                                                     nextSong = uiState.nextQueueItem(),
-                                                    downloadedSongIds = platform.downloadedSongIds(),
                                                     // Queue entry identity, so duplicate songs in the queue still count as a track change.
                                                     trackKey =
                                                         uiState.queueItems.getOrNull(uiState.currentQueueIndex)?.id?.let { id ->
