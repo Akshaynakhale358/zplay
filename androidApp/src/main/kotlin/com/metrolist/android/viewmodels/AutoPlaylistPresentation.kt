@@ -20,7 +20,6 @@ import com.metrolist.shared.model.sortedForTopPlaylist
 import com.metrolist.shared.settings.ArtistNameAliases
 import com.metrolist.shared.settings.SavedPlaylistCollectionSorting
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.viewmodels.DownloadPlaylistFilterState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -41,10 +40,8 @@ internal data class AutoPlaylistPresentationInput(
     val reorder: Boolean = false,
     val likedSongRecency: List<String> = emptyList(),
     val playbackValues: Map<String, Long> = emptyMap(),
-    val downloadFilter: DownloadPlaylistFilterState = DownloadPlaylistFilterState(),
     val cachedCustomOrder: List<String> = emptyList(),
     val artistAliases: Map<String, String> =
-        if ((type == "cached" || type == "downloaded") && collectionSort == CollectionSort.ARTIST) {
             ArtistNameAliases.aliases
         } else {
             emptyMap()
@@ -72,32 +69,6 @@ internal suspend fun prepareAutoPlaylistSongs(
     withContext(dispatcher) {
         with(input) {
             when (type) {
-                "downloaded", "cached" -> {
-                    val entries = collectionEntries.associateBy(CachedAudioEntity::songId)
-                    val filtered = if (type == "downloaded") downloadFilter.apply(songs) else songs
-                    val effectiveSort =
-                        if (type == "cached") {
-                            collectionSort
-                        } else {
-                            collectionSort.takeUnless { it == CollectionSort.MANUAL } ?: CollectionSort.NEWEST
-                        }
-                    filtered.presentCollection(
-                        query,
-                        effectiveSort,
-                        collectionDirection,
-                        customOrder = if (type == "cached") cachedCustomOrder else emptyList(),
-                        artistAliases = artistAliases,
-                    ) { song ->
-                        entries[song.id]?.let { entry ->
-                            CollectionMeta(
-                                timestamp = entry.cachedAt,
-                                fileSize = entry.fileSize,
-                                lastAccessed = entry.lastAccessedAt,
-                                playCount = playCounts[song.id] ?: 0,
-                            )
-                        }
-                    }
-                }
 
                 "top100" -> {
                     songs.sortedForTopPlaylist(topDirection).filterForPlaylistSearch(query)
