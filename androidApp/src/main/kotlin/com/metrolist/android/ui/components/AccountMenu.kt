@@ -44,7 +44,6 @@ fun AccountMenu(
         onSignIn = onNavigateToLogin,
         onTokenLogin = onNavigateToTokenLogin,
         onSwitchChannel = onNavigateToSwitchChannel,
-        showStatistics = false,
         onNavigateToIntegrations = onNavigateToIntegrations,
         onNavigateToSettings = onNavigateToSettings,
         onLogout = { onSuccess ->

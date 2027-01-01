@@ -31,8 +31,6 @@ internal sealed interface MobileRoute {
 
     data object History : MobileRoute
 
-    data object Statistics : MobileRoute
-
     data object Wrapped : MobileRoute
 
     data object Integrations : MobileRoute
@@ -245,10 +243,6 @@ internal fun resolveMobileDeepLink(callback: String): MobileDeepLink? {
             MobileDeepLink.Destination(MobileRoute.History)
         }
 
-        "statistics" -> {
-            MobileDeepLink.Destination(MobileRoute.Statistics)
-        }
-
         "integrations" -> {
             MobileDeepLink.Destination(MobileRoute.Integrations)
         }
@@ -355,7 +349,6 @@ internal val MobileRoute.motionScreen: Screen
             MobileRoute.EasterEgg -> Screen.EasterEgg
             is MobileRoute.Settings -> Screen.Settings
             MobileRoute.History -> Screen.History
-            MobileRoute.Statistics -> Screen.Statistics
             MobileRoute.Wrapped -> Screen.Wrapped
             MobileRoute.Integrations -> Screen.Integrations
             is MobileRoute.ListenTogether -> Screen.ListenTogether

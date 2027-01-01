@@ -1028,7 +1028,6 @@ fun MobileApp(
                                                 onTokenLogin = { open(MobileRoute.TokenLogin) },
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
                                                 onNavigateToHistory = { open(MobileRoute.History) },
-                                                onNavigateToStatistics = { open(MobileRoute.Statistics) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
                                                 onLogout = { complete ->
@@ -1040,7 +1039,6 @@ fun MobileApp(
                                                         complete()
                                                     }
                                                 },
-                                                showStatistics = true,
                                                 showIntegrations = true,
                                             )
                                         }
@@ -1457,23 +1455,6 @@ fun MobileApp(
                                     bottomContentPadding = playerContentPadding,
                                     showBackButton = true,
                                     onHomeCardRetired = { scope.launch { snackbarHostState.showSnackbar(it) } },
-                                )
-                            }
-
-                            MobileRoute.Statistics -> {
-                                MobileStatisticsScreen(
-                                    onError = onSwipeFeedback,
-                                    bottomContentPadding = playerContentPadding,
-                                    onExport = onExportStatistics,
-                                    onItemMenu = { menuItem = MobileMenuSelection(it) },
-                                    database = database,
-                                    playbackController = playbackController,
-                                    onBack = ::back,
-                                    onBrowse = { open(MobileRoute.Browse(it)) },
-                                    onAlbumClick = { id, title -> open(MobileRoute.Album(id, title)) },
-                                    onArtistClick = { id, name -> open(MobileRoute.Artist(id, name)) },
-                                    modifier = Modifier.fillMaxSize().padding(routePadding),
-                                    onOpenWrapped = { open(MobileRoute.Wrapped) },
                                 )
                             }
 

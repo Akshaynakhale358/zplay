@@ -108,13 +108,11 @@ fun AccountMenu(
     onSignIn: () -> Unit,
     onTokenLogin: () -> Unit,
     onSwitchChannel: () -> Unit,
-    onNavigateToStatistics: (() -> Unit)? = null,
     onNavigateToIntegrations: () -> Unit,
     onNavigateToSettings: () -> Unit,
     onLogout: (onSuccess: () -> Unit) -> Unit,
     onNavigateToHistory: (() -> Unit)? = null,
     isLoggingOut: Boolean = false,
-    showStatistics: Boolean = true,
     showIntegrations: Boolean = true,
     alignToAnchorEnd: Boolean = false,
     menuMaxWidth: Dp = 360.dp,
@@ -186,14 +184,12 @@ fun AccountMenu(
                 onSignIn = onSignIn,
                 onTokenLogin = onTokenLogin,
                 onSwitchChannel = onSwitchChannel,
-                onNavigateToStatistics = onNavigateToStatistics,
-                onNavigateToIntegrations = onNavigateToIntegrations,
+                    onNavigateToIntegrations = onNavigateToIntegrations,
                 onNavigateToSettings = onNavigateToSettings,
                 onNavigateToHistory = onNavigateToHistory,
                 onLogout = { onLogout(animateDismiss) },
                 isLoggingOut = isLoggingOut,
-                showStatistics = showStatistics,
-                showIntegrations = showIntegrations,
+                    showIntegrations = showIntegrations,
                 modifier = Modifier.padding(14.dp),
                 initialFocusRequester = initialFocusRequester,
                 focusModifier = focusModifier,
@@ -240,7 +236,6 @@ internal fun AccountMenuContent(
     val colorScheme = MaterialTheme.colorScheme
     var showLogoutDialog by remember { mutableStateOf(false) }
     val showHistory = onNavigateToHistory != null
-    val statisticsVisible = showStatistics && onNavigateToStatistics != null
     val copyDiagnostics = rememberCopyAppDiagnostics(isSignedIn = isSignedIn)
 
     Column(
@@ -302,7 +297,7 @@ internal fun AccountMenuContent(
             }
         }
 
-        if (showHistory || statisticsVisible) {
+        if (showHistory) {
             AccountMenuGroup(Modifier.expressiveEntrance(1)) {
                 if (showHistory) {
                     SettingsNavigationRow(
@@ -312,28 +307,14 @@ internal fun AccountMenuContent(
                         iconTint = colorScheme.primary,
                         trailingContent = null,
                         first = true,
-                        last = !statisticsVisible,
+                        last = true,
                         onClick = {
                             onDismiss(onNavigateToHistory)
                         },
                         focusModifier = focusModifier,
                     )
                 }
-                if (statisticsVisible) {
-                    SettingsNavigationRow(
-                        title = stringResource(Res.string.statistics),
-                        icon = MetrolistIcons.Filled.SsidChart,
-                        iconSize = 28.dp,
-                        iconTint = colorScheme.primary,
-                        trailingContent = null,
-                        first = !showHistory,
-                        last = true,
-                        onClick = {
-                            onDismiss(onNavigateToStatistics)
-                        },
-                        focusModifier = focusModifier,
-                    )
-                }
+
             }
         }
 
