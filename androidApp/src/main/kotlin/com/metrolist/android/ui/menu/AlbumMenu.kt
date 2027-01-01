@@ -45,16 +45,14 @@ fun AlbumMenu(
     val addToPlaylist = LocalPlaylistAdder.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val download = rememberMediaDownloadAction(album, onDismiss, onDownload, loadSongs)
     val pin = rememberSpeedDialToggle(album)
     val model =
         albumMediaMenuModel(
             album = album,
             isFavorite = isFavorite,
             onFavorite = onFavorite,
-            onDismiss = { if (!loadingPlaylistSongs && !download.isConfirming()) onDismiss() },
+            onDismiss = onDismiss,
             isPinned = pin.isPinned,
-            downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
             onPlay = onPlay,
             onShuffle = onShuffle,
             onShare = onShare,
@@ -92,13 +90,11 @@ fun AlbumMenu(
                 },
             onTogglePin = pin.toggle,
             pinMoves = pin.moves,
-            onDownload = null,
             onHideFromLibrary = onHideFromLibrary,
             onExport = onExport,
             onGoToArtist = onGoToArtist,
         )
-    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs }) {
         MediaMenuSheetContent(model)
     }
-    download.confirmationDialog(onDismiss)
 }

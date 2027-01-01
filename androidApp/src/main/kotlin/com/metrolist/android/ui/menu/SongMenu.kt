@@ -88,7 +88,6 @@ fun SongMenu(
     val shareSongText = stringResource(Res.string.share_song)
     val database: MusicDatabase = koinInject()
     val playerConnection: PlayerConnection = koinInject()
-    val downloadAction = rememberMediaDownloadAction(song, onDismiss, onDownload)
     val speedDialToggle = rememberSpeedDialToggle(song)
     val addToPlaylist = LocalPlaylistAdder.current
     val listenTogetherManager = LocalListenTogetherManager.current
@@ -100,7 +99,7 @@ fun SongMenu(
     var showEditDialog by remember { mutableStateOf(false) }
     var showDetails by remember(song.id) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val menuSheetState = rememberModalSheetState(confirmValueChange = { it != SheetValue.Hidden || !downloadAction.isConfirming() })
+    val menuSheetState = rememberModalSheetState(confirmValueChange = { it != SheetValue.Hidden })
     val isTv = LocalIsTv.current
     val isMouseInput = LocalContextMenuAnchor.current.isMouseInput
     val showSongDetails: () -> Unit = {
@@ -118,17 +117,11 @@ fun SongMenu(
         songMediaMenuModel(
             song = song,
             deleteUploadAction = rememberDeleteUploadAction(song, database, onDismiss),
-            onDismiss = { if (!downloadAction.isConfirming()) onDismiss() },
+            onDismiss = onDismiss,
             isLiked = isLiked,
             isDisliked = SongLikeState.isDislikedAsState(song.id),
             isGuest = isGuest,
             isPinned = speedDialToggle.isPinned,
-            downloadState =
-                if (downloadAction.isDownloaded) {
-                    MediaDownloadState.DOWNLOADED
-                } else {
-                    MediaDownloadState.NOT_DOWNLOADED
-                },
             onPlay = onPlay,
             onLike = onLike,
             onDislike = {
@@ -168,7 +161,6 @@ fun SongMenu(
             onAddToQueue = onAddToQueue,
             onTogglePin = speedDialToggle.toggle,
             pinMoves = speedDialToggle.moves,
-            onDownload = null,
             onBlockArtist =
                 song.artists.firstOrNull { it.id != null }?.let { artist ->
                     {
@@ -223,7 +215,7 @@ fun SongMenu(
             expanded = !showDetails,
             onDismissRequest = onDismiss,
             sheetState = menuSheetState,
-            canDismiss = { !downloadAction.isConfirming() },
+            canDismiss = { true },
         ) {
             MediaMenuSheetContent(model)
         }
