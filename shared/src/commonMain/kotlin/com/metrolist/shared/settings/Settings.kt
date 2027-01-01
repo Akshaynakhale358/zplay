@@ -1168,8 +1168,6 @@ class Settings(
     fun cachedCollectionSorting(): SavedPlaylistCollectionSorting =
         playlistCollectionSorting("special:cached", cachedCollectionSort, cachedCollectionSortDirection)
 
-    var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
-    var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
     private var collectionCoversJson by preference(CollectionCoversKey, "{}")
     val collectionCovers: Map<String, String> by derivedStateOf {
         runCatching { Json.decodeFromString<Map<String, String>>(collectionCoversJson) }.getOrDefault(emptyMap())
@@ -1186,7 +1184,7 @@ class Settings(
 
     private var playlistSongSortingsJson by preference(PlaylistSongSortingsKey, "{}")
     private var playlistCollectionSortingsJson by preference(PlaylistCollectionSortingsKey, "{}")
-    var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
+    var visibleAutoPlaylists by preference("liked,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var databaseLikesRecoveryVersion by preference(DatabaseLikesRecoveryVersionKey, 0)
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)

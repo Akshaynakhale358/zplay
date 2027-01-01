@@ -292,7 +292,7 @@ fun LibraryContent(
 
     val sortingFilter = selectedFilter?.let { LibraryFilterType.valueOf(it.name) } ?: LibraryFilterType.ALL
     val sorting = Settings.shared.librarySorting(sortingFilter)
-    val sortType = LibrarySortType.valueOf(sorting.sort.name)
+    val sortType = LibrarySortType.entries.firstOrNull { it.name == sorting.sort.name } ?: LibrarySortType.RECENTLY_ADDED
     val sortDirection = sorting.direction
     val gridColumns = Settings.shared.libraryGridColumns
     val useDesktopUi = LocalUseDesktopUi.current
