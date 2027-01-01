@@ -42,7 +42,7 @@ internal suspend fun downloadAudioWithRanges(
 
     val expectedBytes = resource.contentLengthBytes?.takeIf { it > 0L }
     check(
-        expectedBytes == null || expectedBytes in MINIMUM_AUDIO_BYTES..maxBytes,
+        expectedBytes == null || expectedBytes in MINIMUM_PLAYBACK_AUDIO_BYTES..maxBytes,
     ) { "Audio file exceeds available storage or is too small" }
     val first = fetch(0L, expectedBytes)
     var written = first.received
@@ -125,7 +125,7 @@ internal suspend fun fetchAudioRange(
                             responseBytes = size
                         }
                         check(
-                            size == null || size in MINIMUM_AUDIO_BYTES..maxBytes,
+                            size == null || size in MINIMUM_PLAYBACK_AUDIO_BYTES..maxBytes,
                         ) { "Audio file exceeds available storage or is too small" }
                         val mimeType =
                             response.headers[HttpHeaders.ContentType]
