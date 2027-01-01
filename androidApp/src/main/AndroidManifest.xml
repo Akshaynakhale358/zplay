@@ -257,7 +257,6 @@
                 <data android:pathPattern="/../album/.*" />
                 <data android:pathPattern="/../artist/.*" />
                 <data android:pathPattern="/../playlist/.*" />
-                <data android:pathPattern="/../music-video/.*" />
             </intent-filter>
 
             <intent-filter>
@@ -358,10 +357,6 @@
 
         <receiver
             android:name="com.metrolist.android.listentogether.ListenTogetherNotificationReceiver"
-            android:exported="false" />
-
-        <receiver
-            android:name="com.metrolist.android.playback.DownloadNotificationReceiver"
             android:exported="false" />
 
         <receiver

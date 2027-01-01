@@ -593,15 +593,6 @@ fun SettingsScreen(
                                 value?.let(SentryManager::setEnabled)
                             }
 
-                            SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
-                            SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS,
-                            SettingsChangeEffect.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS,
-                            -> {
-                                SharedPreferences.shared.autoDownloadOnLike = false
-                                SharedPreferences.shared.autoDownloadSavedCollections = false
-                                SharedPreferences.shared.autoDownloadPlaylistAdditions = false
-                            }
-
                             SettingsChangeEffect.CONTENT,
                             SettingsChangeEffect.RESTART,
                             SettingsChangeEffect.PLAYBACK_SPEED,
