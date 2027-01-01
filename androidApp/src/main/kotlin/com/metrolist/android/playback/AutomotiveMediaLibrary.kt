@@ -18,7 +18,6 @@ import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.matchesNormalizedMetadata
 import com.metrolist.shared.db.entities.CachedAudioEntity
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
@@ -90,7 +89,6 @@ internal object AutomotiveMediaIds {
     const val COLLECTIONS = "auto:collections"
     const val HISTORY = "auto:history"
     const val LIKED = "auto:liked"
-    const val DOWNLOADS = "auto:downloads"
     const val TOP = "auto:top"
     const val CACHED = "auto:cached"
     const val UPLOADED = "auto:uploaded"
@@ -102,7 +100,7 @@ internal object AutomotiveMediaIds {
     const val PODCASTS = "auto:podcasts"
     const val PINNED_PLAYLISTS = "auto:pinned-playlists"
 
-    val autoPlaylists = setOf(LIKED, DOWNLOADS, TOP, CACHED, UPLOADED, PODCASTS)
+    val autoPlaylists = setOf(LIKED, TOP, CACHED, UPLOADED, PODCASTS)
 
     private const val SHUFFLE_SUFFIX = "/__shuffle__"
 
@@ -601,7 +599,6 @@ internal class AutomotiveMediaLibrary(
                 folder(AutomotiveMediaIds.HOME, context.getString(R.string.home)),
                 folder(AutomotiveMediaIds.HISTORY, context.getString(R.string.history)),
                 folder(AutomotiveMediaIds.LIKED, context.getString(R.string.liked_songs)),
-                folder(AutomotiveMediaIds.DOWNLOADS, context.getString(R.string.downloads)),
                 folder(AutomotiveMediaIds.TOP, context.getString(R.string.my_top_100)),
                 folder(AutomotiveMediaIds.CACHED, context.getString(R.string.cached_playlist)),
                 folder(AutomotiveMediaIds.UPLOADED, context.getString(R.string.uploaded_playlist_name)),
@@ -2169,9 +2166,7 @@ internal class AutomotiveMediaLibrary(
                 }
             }
 
-            AutomotiveAutoPlaylist.DOWNLOADED -> {
-                downloadedSongs()
-            }
+            AutomotiveAutoPlaylist.DOWNLOADED -> emptyList()
 
             AutomotiveAutoPlaylist.TOP -> {
                 database
@@ -2222,31 +2217,6 @@ internal class AutomotiveMediaLibrary(
         return entries.filter { it.songId in available }
     }
 
-    private suspend fun downloadedSongs(): List<SongItem> {
-        val cached =
-            availableAudio(
-                database
-                    .dao()
-                    .cachedAudioByKind(KIND_DOWNLOAD)
-                    .first(),
-            )
-        if (cached.isEmpty()) return emptyList()
-        val localSongs = database.dao().getSongsByIds(cached.map { it.songId }).associateBy { it.id }
-        return cached.map { entry ->
-            localSongs[entry.songId]?.toSongItem()
-                ?: SongItem(
-                    id = entry.songId,
-                    title = entry.title,
-                    thumbnail = entry.thumbnailUrl,
-                    artists =
-                        entry.artist
-                            .takeIf { it.isNotBlank() }
-                            ?.let { listOf(ArtistTiny(null, it)) }
-                            .orEmpty(),
-                    album = entry.album?.let { AlbumTiny(null, it) },
-                )
-        }
-    }
 
     private suspend fun remotePlaylistChildren(
         playlistId: String,
