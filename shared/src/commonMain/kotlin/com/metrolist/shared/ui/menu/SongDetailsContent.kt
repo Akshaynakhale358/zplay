@@ -233,7 +233,8 @@ fun SongDetailsContent(
                     stringResource(Res.string.subscribers).takeUnless { subscribers?.isCountOnly == false },
                     subscribers?.text,
                     watchInformationLoading,
-                )                addValue(stringResource(Res.string.upload_date), watchInformation?.uploadDate, watchInformationLoading)
+                )
+                addValue(stringResource(Res.string.upload_date), watchInformation?.uploadDate, watchInformationLoading)
                 addValue(
                     stringResource(Res.string.artist),
                     watchInformation?.artist ?: artistText.takeIf { it.isNotBlank() },
