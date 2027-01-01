@@ -132,12 +132,6 @@ interface PlayerPlatform {
     )
 
     @Composable
-    fun downloadedSongIds(): Set<String>
-
-    @Composable
-    fun rememberSongDownloader(): (List<SongItem>) -> Unit
-
-    @Composable
     fun rememberPlaylistAdder(): (List<SongItem>) -> Unit
 
     @Composable
@@ -154,7 +148,6 @@ interface PlayerPlatform {
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
         onAltShare: (() -> Unit)? = null,
-        onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     )
 

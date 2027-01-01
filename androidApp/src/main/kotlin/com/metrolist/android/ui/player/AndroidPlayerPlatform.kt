@@ -468,27 +468,6 @@ class AndroidPlayerPlatform(
     )
 
     @Composable
-    override fun downloadedSongIds(): Set<String> {
-        val database: MusicDatabase = koinInject()
-        val downloaded by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }.collectAsState(initial = emptyList())
-        return remember(downloaded) { downloaded.mapTo(mutableSetOf()) { it.songId } }
-    }
-
-    @Composable
-    override fun rememberSongDownloader(): (List<SongItem>) -> Unit {
-        val context = LocalContext.current
-        val resources = LocalResources.current
-        val downloadManager: SongDownloadManager = koinInject()
-        val requireDownloadNotifications = rememberDownloadPermissionGate()
-        val coroutineScope = rememberCoroutineScope()
-        return { songs ->
-            requireDownloadNotifications {
-                coroutineScope.launch { downloadManager.downloadAllWithToast(context, songs) }
-            }
-        }
-    }
-
-    @Composable
     override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = LocalPlaylistAdder.current
 
     @Composable
@@ -505,7 +484,6 @@ class AndroidPlayerPlatform(
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
         onAltShare: (() -> Unit)?,
-        onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) {
         SongMenu(
