@@ -381,7 +381,6 @@ fun MobileApp(
     onPickPlaylistCover: suspend () -> ByteArray?,
     onSavePlaylistCover: suspend (PlaylistItem, ByteArray?, Boolean) -> Result<Unit>,
     touchExplorationEnabled: Boolean,
-    resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
     systemLanguage: String,
     contentLanguageChoices: List<SettingsChoice>,
@@ -493,7 +492,6 @@ fun MobileApp(
                 lyricsRepository = lyricsRepository,
                 animatedArtworkService =
                     KoinPlatform.getKoinOrNull()?.getOrNull<AnimatedArtworkService>() ?: AnimatedArtworkService(GlobalYouTube.client),
-                musicVideoResolver = KoinPlatform.getKoin().get(),
                 viewModelScope = scope,
             )
         }
@@ -564,19 +562,7 @@ fun MobileApp(
         libraryViewModel.setActive(libraryActive)
         onStopOrDispose { libraryViewModel.setActive(false) }
     }
-    val latestVideoResolver = rememberUpdatedState(resolveAndPlayVideo)
-    val videoLookup =
-        remember(scope) {
-            MobileVideoLookup(scope, { latestVideoResolver.value(it) }) {
-                if (routeStack.lastOrNull()?.route == MobileRoute.Wrapped) routeStack.removeAt(routeStack.lastIndex)
-                showPlayer = true
-            }
-        }
-
-    fun cancelVideoLookup() = videoLookup.cancel()
-
     fun setPlayerVisible(visible: Boolean) {
-        cancelVideoLookup()
         showPlayer = visible
     }
 
@@ -771,9 +757,7 @@ fun MobileApp(
                         open(link.route)
                     }
 
-                    is MobileDeepLink.Video -> {
-                        playVideo(link.id)
-                    }
+                    is MobileDeepLink.Video -> Unit
 
                     MobileDeepLink.Player -> {
                         if (routeStack.lastOrNull()?.route == MobileRoute.Wrapped) back()
@@ -785,9 +769,7 @@ fun MobileApp(
                 searchViewModel.searchQuery(callback)
             } else {
                 when (val parsed = parseYouTubeUrl(callback)) {
-                    is YouTubeUrlParser.ParsedUrl.Video -> {
-                        playVideo(parsed.id)
-                    }
+                    is YouTubeUrlParser.ParsedUrl.Video -> Unit
 
                     is YouTubeUrlParser.ParsedUrl.Playlist -> {
                         if (parsed.id.startsWith("MPSP")) {
@@ -1378,9 +1360,7 @@ fun MobileApp(
                                             return@SearchScreen
                                         }
                                         when (val parsed = parseYouTubeUrl(query)) {
-                                            is YouTubeUrlParser.ParsedUrl.Video -> {
-                                                playVideo(parsed.id)
-                                            }
+                                            is YouTubeUrlParser.ParsedUrl.Video -> Unit
 
                                             is YouTubeUrlParser.ParsedUrl.Playlist -> {
                                                 PlaylistCollaboration.offerInvite(query)
@@ -1841,7 +1821,6 @@ fun MobileApp(
                                         Settings.shared.devtoolsUnlocked = true
                                         appRevision++
                                     },
-                                    onPlayFavoriteSong = ::playVideo,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -2132,25 +2111,6 @@ fun MobileApp(
             }
             PlaylistEditDialog(playlistEditor)
 
-            PopupContent(videoLookup.failedVideoId) { videoId ->
-                AlertDialog(
-                    onDismissRequest = videoLookup::dismissFailure,
-                    title = { Text(stringResource(Res.string.error)) },
-                    text = { Text(stringResource(Res.string.playback_error_unable_to_play_link)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = { playVideo(videoId) },
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.retry)) }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = videoLookup::dismissFailure,
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.cancel)) }
-                    },
-                )
-            }
 
             if (playlistWorkflow.song != null || playlistWorkflow.creating) {
                 MobilePlaylistActions(playlistWorkflow, database)
