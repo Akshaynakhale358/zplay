@@ -273,7 +273,6 @@ fun HomeScreen(
                     currentPlayerConnection,
                     scope,
                     currentOnNavigateToBrowse,
-                    startVideo = false,
                 )
             }
         }
