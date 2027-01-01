@@ -5,25 +5,18 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
-import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import androidx.room3.Upsert
-import com.metrolist.shared.db.entities.AlbumEntity
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.FormatEntity
 import com.metrolist.shared.db.entities.LyricsEntity
 import com.metrolist.shared.db.entities.MixingTransitionEntity
-import com.metrolist.shared.db.entities.PlaylistEntity
-import com.metrolist.shared.db.entities.PlaylistSongMap
 import com.metrolist.shared.db.entities.SONG_ANALYSIS_KEY_SUFFIX
 import com.metrolist.shared.db.entities.SetVideoIdEntity
-import com.metrolist.shared.db.entities.SongAlbumMap
 import com.metrolist.shared.db.entities.SongAnalysisEntity
-import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.db.entities.SongTempo
 import com.metrolist.shared.db.entities.TRANSITION_ANALYSIS_SUFFIX
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flowOf
 
 data class CachedAudioPath(
     val songId: String,
