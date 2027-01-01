@@ -235,10 +235,6 @@ internal fun MobileLibrary(
                     LibraryFilter.PODCASTS
                 }
 
-                LibraryFilterType.DOWNLOADED -> {
-                    LibraryFilter.DOWNLOADED
-                }
-
                 LibraryFilterType.LIKED -> {
                     LibraryFilter.LIKED
                 }
@@ -319,7 +315,6 @@ internal fun MobileLibrary(
                             LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
                             LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
                             LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
-                            LibraryFilter.DOWNLOADED -> LibraryFilterType.DOWNLOADED
                             LibraryFilter.LIKED -> LibraryFilterType.LIKED
                         }
                 },
@@ -506,9 +501,7 @@ internal fun MobileSongCollectionScreen(
     val playlistSortDirection = playlistSorting.direction
     val playlistReorderMode = playlistSort.isReordering(Settings.shared.playlistEditLock, localPlaylistId != null || type == "liked")
     val selection = rememberSelectionState(localPlaylistId ?: type)
-    LaunchedEffect(downloadFilterState) { selection.exit() }
     var selectionQuery by remember(localPlaylistId ?: type) { mutableStateOf("") }
-    var confirmRemoveSelected by remember(type) { mutableStateOf(false) }
     val playbackState by remember(playbackController) {
         playbackController.listState
     }.collectAsState(playbackController.state.value.listState())
