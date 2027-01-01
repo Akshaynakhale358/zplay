@@ -37,9 +37,7 @@ import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
 import com.metrolist.shared.model.isLive
-import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.lyricsProviderLabel
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.model.previewThumbnailUrl
@@ -270,8 +268,7 @@ class PlayerViewModel(
                                 explicitness = it.artworkExplicitness,
                                 isUploaded = it.isUploaded,
                                 isLocal = it.isLocal,
-                                isVideoSong = it.isVideoSong,
-                                musicVideoType = it.musicVideoType,
+                                                musicVideoType = it.musicVideoType,
                                 isLiked = isSongLiked,
                                 spotifyAnimatedCoverUrl = previousSpotifyAnimatedCoverUrl ?: preloaded?.spotifyAnimatedCoverUrl,
                                 appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl ?: preloaded?.appleMusicAnimatedCoverUrl,
@@ -303,7 +300,6 @@ class PlayerViewModel(
                     lyricsProviderSearch = if (isNewSong) null else _uiState.value.lyricsProviderSearch,
                     manualAiTranslationEnabled = if (isNewSong) false else _uiState.value.manualAiTranslationEnabled,
                     lyricsTranslationProgress = if (isNewSong) LyricsTranslationProgress() else _uiState.value.lyricsTranslationProgress,
-                    isVideoAvailable = false,
                 )
             if (isNewSong) {
                 if (preloaded == null ||
@@ -541,21 +537,6 @@ class PlayerViewModel(
         playerConnection.shuffleModeEnabled
             .onEach { isShuffleOn ->
                 _uiState.value = _uiState.value.copy(isShuffleOn = isShuffleOn)
-            }.launchIn(viewModelScope)
-
-        playerConnection.isVideoModeActive
-            .onEach { isActive ->
-                _uiState.value = _uiState.value.copy(isVideoModeActive = isActive)
-                val currentSong = _uiState.value.currentSong
-                if (currentSong != null) {
-                    syncLyricsOffsetForVideoMode(currentSong.id, isActive)
-                    retimeLyricsIfVideoModeActive(currentSong.id)
-                }
-            }.launchIn(viewModelScope)
-
-        playerConnection.isVideoModeResolving
-            .onEach { isResolving ->
-                _uiState.value = _uiState.value.copy(isVideoModeResolving = isResolving)
             }.launchIn(viewModelScope)
 
         combine(
@@ -1265,13 +1246,6 @@ class PlayerViewModel(
                 _uiState.value = _uiState.value.copy(isLyricsLoading = skipCache || _uiState.value.lyrics.isEmpty())
                 var loaded = false
                 try {
-                    val currentSong = _uiState.value.currentSong
-                    val isVideo =
-                        !isCustomQuery &&
-                            (
-                                currentSong?.isVideoSong == true ||
-                                    (_uiState.value.isVideoModeActive && playerConnection.retimeLyricsOnVideoMode)
-                            )
                     val resolvedDuration =
                         if (isCustomQuery) {
                             null
@@ -1284,8 +1258,7 @@ class PlayerViewModel(
                         }
                     val resolvedAlbum = album.takeUnless { isCustomQuery }
                     val publicationContext = currentCoroutineContext()
-                    val activeOffsetVideoId = resolveActiveLyricsOffsetVideoId(songId)
-                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(activeOffsetVideoId)
+                    val lyricsOffsetMs = lyricsRepository.getLyricsOffset(songId)
 
                     var publishedResult: LyricsWithProvider? = null
                     var publishedDocument: MlxDocument? = null
@@ -1349,7 +1322,7 @@ class PlayerViewModel(
                     val result =
                         withContext(Dispatchers.Default) {
                             if (cacheOnly) {
-                                lyricsRepository.getCachedLyrics(songId, isVideoContext = isVideo)
+                                lyricsRepository.getCachedLyrics(songId)
                             } else {
                                 lyricsRepository.getLyrics(
                                     videoId = songId,
@@ -1359,7 +1332,6 @@ class PlayerViewModel(
                                     album = resolvedAlbum,
                                     skipCache = skipCache,
                                     onLyricsAvailable = onLyricsAvailable,
-                                    isVideoContext = isVideo,
                                     ignoreVideoIdentity = isCustomQuery,
                                 )
                             }
@@ -1390,7 +1362,6 @@ class PlayerViewModel(
                             )
                     }
 
-                    retimeLyricsIfVideoModeActive(songId, forceAiTranslation, requestId, skipCache)
                 } finally {
                     if (isCurrentLyricsRequest(songId, requestId)) {
                         if (!loaded) lyricsRequestKey = null
@@ -1457,23 +1428,10 @@ class PlayerViewModel(
         requestId: Long,
     ): Boolean = requestId == lyricsRequestId && _uiState.value.currentSong?.id == songId
 
-    private fun retimeLyricsIfVideoModeActive(
-        songId: String,
-        forceAiTranslation: Boolean = _uiState.value.manualAiTranslationEnabled,
-        requestId: Long = lyricsRequestId,
-        skipCache: Boolean = false,
-    ) = Unit
-
-    private fun resolveActiveLyricsOffsetVideoId(songId: String): String = songId
-
-
-    private fun syncLyricsOffsetForVideoMode(songId: String, isVideoActive: Boolean) = Unit
-
     fun setLyricsOffset(
         songId: String,
         offsetMs: Int,
     ) {
-        val targetId = resolveActiveLyricsOffsetVideoId(songId)
         if (_uiState.value.currentSong?.id == songId) {
             _uiState.value = _uiState.value.copy(lyricsOffsetMs = offsetMs)
         }
@@ -1481,7 +1439,7 @@ class PlayerViewModel(
         lyricsOffsetSaveJob =
             viewModelScope.launch {
                 delay(150.milliseconds)
-                lyricsRepository.setLyricsOffset(targetId, offsetMs)
+                lyricsRepository.setLyricsOffset(songId, offsetMs)
             }
     }
 
@@ -1543,7 +1501,6 @@ class PlayerViewModel(
                 if (enriched != parsed) {
                     _uiState.value = _uiState.value.copy(lyrics = enriched)
                 }
-                retimeLyricsIfVideoModeActive(songId, requestId = requestId)
             }
     }
 
@@ -1618,7 +1575,6 @@ class PlayerViewModel(
         val explicitness: Boolean? = null,
         val isUploaded: Boolean = false,
         val isLocal: Boolean = false,
-        val isVideoSong: Boolean = false,
         val musicVideoType: String? = null,
         val isLiked: Boolean = false,
         val isSaved: Boolean = false,
@@ -1629,8 +1585,6 @@ class PlayerViewModel(
         val pendingCanvasSources: Set<CanvasContentSource> = emptySet(),
     ) {
         val displayThumbnail: String? get() = toSongItem().previewThumbnailUrl
-        val isOfficialMusicVideo: Boolean
-            get() = isOfficialVideoType(musicVideoType)
         val isLive: Boolean
             get() = toSongItem().isLive
 
