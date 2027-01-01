@@ -468,12 +468,6 @@ internal class MobilePlayerPlatform(
     ) = ModalBottomSheet(onDismissRequest = onDismissRequest, content = content)
 
     @Composable
-    override fun downloadedSongIds(): Set<String> = emptySet()
-
-    @Composable
-    override fun rememberSongDownloader(): (List<SongItem>) -> Unit = {}
-
-    @Composable
     override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = onAddToPlaylist
 
     @Composable
@@ -490,7 +484,6 @@ internal class MobilePlayerPlatform(
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
         onAltShare: (() -> Unit)?,
-        onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) {
         val playerSession = LocalPlayerSession.current
