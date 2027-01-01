@@ -316,7 +316,7 @@ class AudioCacheManager(
     suspend fun hasCachedAudio(songId: String): Boolean =
         withContext(Dispatchers.IO) {
             val entry = database.dao().cachedAudio(songId) ?: return@withContext false
-            downloadAvailable(entry.filePath)
+            audioAvailable(entry.filePath)
         }
 
     suspend fun cachedSongIds(
@@ -332,7 +332,7 @@ class AudioCacheManager(
                 .first()
                 .filter { candidates == null || it.songId in candidates }
                 .map { entry ->
-                    async(checks) { entry.songId.takeIf { downloadAvailable(entry.filePath, readSpanProbe = readSpanProbe) } }
+                    async(checks) { entry.songId.takeIf { audioAvailable(entry.filePath, readSpanProbe = readSpanProbe) } }
                 }.awaitAll()
                 .filterNotNullTo(mutableSetOf())
         }
@@ -768,7 +768,7 @@ class AudioCacheManager(
         withContext(Dispatchers.IO) {
             val legacyImportFailure =
                 try {
-                    importLegacyDownloads()
+                    importLegacyCache()
                     null
                 } catch (cancelled: CancellationException) {
                     throw cancelled
@@ -897,7 +897,7 @@ class AudioCacheManager(
             listOf(LEGACY_DOWNLOAD_DIRECTORY, LEGACY_PLAYER_DIRECTORY).any { File(context.filesDir, it).isDirectory }
 
     // Index spans in place so recovery needs no second copy and never opens a destructive SimpleCache.
-    internal suspend fun importLegacyDownloads(
+    internal suspend fun importLegacyCache(
         directory: File = File(context.filesDir, LEGACY_DOWNLOAD_DIRECTORY),
         playerDirectory: File = File(context.filesDir, LEGACY_PLAYER_DIRECTORY),
     ) = withContext(Dispatchers.IO) {
@@ -938,16 +938,12 @@ class AudioCacheManager(
         audio.verify(readSpanProbe = true)
         val kind = KIND_CACHE
         val existing = database.dao().cachedAudio(songId)?.takeIf { audioAvailable(it.filePath, readSpanProbe = true) }
-        if (existing != null && (existing.kind == KIND_DOWNLOAD || kind == KIND_CACHE)) {
+        if (existing != null) {
             // A receipt prevents a removed or replaced v14 entry from resurrecting these legacy bytes.
             if (existing.filePath != manifest.path) LegacyAudioFile(emptyList()).write(manifest)
             return
         }
-        val cachedAt =
-            song.song.dateDownload
-                ?.toInstant(TimeZone.UTC)
-                ?.toEpochMilliseconds()
-                ?: entry.spans.minOf { it.touchedAt }
+        val cachedAt = entry.spans.minOf { it.touchedAt }
         val artist = song.orderedArtists.joinToString(", ") { it.name }.ifBlank { getString(Res.string.unknown_artist) }
         audio.write(manifest)
         // Keep the manifest and all source spans after a failed transaction so the next audit can resume.
@@ -1875,7 +1871,8 @@ class AudioCacheManager(
         private const val MIN_AUDIO_BYTES = 1024L
         private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
         private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
-            private const val LEGACY_PLAYER_DIRECTORY = "exoplayer"
+            private const val LEGACY_DOWNLOAD_DIRECTORY = "download"
+    private const val LEGACY_PLAYER_DIRECTORY = "exoplayer"
         private const val LEGACY_IMPORT_COMPLETE = "legacy-audio-import-v2.complete"
         private val CONTENT_RANGE = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+)")
         private const val TAG = "AudioCacheManager"
