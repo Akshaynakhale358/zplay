@@ -172,12 +172,10 @@ import com.metrolist.android.MainActivity
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.extensions.findActivity
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.android.playback.AndroidApiDownloads
 import com.metrolist.android.playback.AndroidPlaybackController
 import com.metrolist.android.playback.ListenTogetherPlaybackRequest
 import com.metrolist.android.playback.LocalPlayerConnection
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.playback.isRunnable
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
 import com.metrolist.android.playback.voiceSearchRequest
@@ -200,7 +198,6 @@ import com.metrolist.android.ui.screens.AlbumScreen
 import com.metrolist.android.ui.screens.ArtistScreenHost
 import com.metrolist.android.ui.screens.AutoPlaylistScreen
 import com.metrolist.android.ui.screens.BrowseScreen
-import com.metrolist.android.ui.screens.DownloadsScreen
 import com.metrolist.android.ui.screens.HistoryScreen
 import com.metrolist.android.ui.screens.HomeScreen
 import com.metrolist.android.ui.screens.HomeSectionScreen
@@ -261,7 +258,6 @@ import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.continue_playback_message
 import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.devtools_title
-import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.filter_library
 import com.metrolist.shared.generated.resources.lastfm_session_expired_description
@@ -599,7 +595,6 @@ fun MetrolistApp(
         }
         var pendingSearchQuery by remember { mutableStateOf<String?>(null) }
         var pendingRoomCode by rememberSaveable { mutableStateOf<String?>(null) }
-        var pendingCancelAllDownloads by rememberSaveable { mutableStateOf(false) }
         var continuePlaybackPromptHandled by rememberSaveable { mutableStateOf(false) }
         var showContinuePlaybackPrompt by rememberSaveable { mutableStateOf(false) }
 
@@ -758,7 +753,6 @@ fun MetrolistApp(
                 AndroidPlayerPlatform(context.findActivity(), playerConnection, listenTogetherManager)
             }
         val playerViewModel: PlayerViewModel = koinInject()
-        val downloadManager: SongDownloadManager = koinInject()
         val database: MusicDatabase = koinInject()
         RemoteApiHost(
             database,
@@ -1309,15 +1303,6 @@ fun MetrolistApp(
                                 navigator.navigateToRoot(Screen.Library)
                             }
 
-                            IncomingDestination.Downloads -> {
-                                navigator.navigate(Screen.Downloads)
-                            }
-
-                            IncomingDestination.CancelAllDownloads -> {
-                                pendingCancelAllDownloads = true
-                                navigator.navigate(Screen.Downloads)
-                            }
-
                             IncomingDestination.ListenTogetherRoom -> {
                                 pendingRoomCode = null
                                 navigator.navigate(Screen.ListenTogether)
@@ -1668,13 +1653,6 @@ fun MetrolistApp(
                                                             )
                                                         }
                                                     }
-                                                    if (displayedTopBarRoute == Screen.Library) {
-                                                        LibraryDownloadsTopBarAction(
-                                                            downloadManager = downloadManager,
-                                                            floating = useFloatingTopBar,
-                                                            onClick = { navigator.navigate(Screen.Downloads) },
-                                                        )
-                                                    }
                                                     if (Settings.shared.devtoolsUnlocked) {
                                                         TopBarIconButton(
                                                             floating = useFloatingTopBar,
@@ -1822,8 +1800,6 @@ fun MetrolistApp(
                                                                 { pendingSearchQuery },
                                                                 { pendingSearchQuery = null },
                                                                 { pendingRoomCode },
-                                                                { pendingCancelAllDownloads },
-                                                                { pendingCancelAllDownloads = false },
                                                                 floatingActionsBottomInset,
                                                                 homeScrollToTopEvents,
                                                                 libraryScrollToTopEvents,
@@ -2397,10 +2373,6 @@ sealed class IncomingDestination {
 
     object Library : IncomingDestination()
 
-    object Downloads : IncomingDestination()
-
-    object CancelAllDownloads : IncomingDestination()
-
     data class PlaylistImport(
         val resultMessage: String?,
     ) : IncomingDestination()
@@ -2506,14 +2478,6 @@ fun Intent.toIncomingDestination(): IncomingDestination? {
 
         MainActivity.ACTION_PLAYLIST_IMPORT -> {
             IncomingDestination.PlaylistImport(getStringExtra(MainActivity.EXTRA_IMPORT_RESULT_MESSAGE))
-        }
-
-        MainActivity.ACTION_DOWNLOADS -> {
-            IncomingDestination.Downloads
-        }
-
-        MainActivity.ACTION_DOWNLOADS_CANCEL_ALL -> {
-            IncomingDestination.CancelAllDownloads
         }
 
         MainActivity.ACTION_LISTEN_TOGETHER -> {
@@ -2657,8 +2621,6 @@ fun getEntryProvider(
     pendingSearchQuery: () -> String?,
     onSearchQueryConsumed: () -> Unit,
     pendingRoomCode: () -> String?,
-    pendingCancelAllDownloads: () -> Boolean,
-    onCancelAllDownloadsPromptShown: () -> Unit,
     floatingActionsBottomInset: State<Dp>,
     homeScrollToTopEvents: SharedFlow<Long>,
     libraryScrollToTopEvents: SharedFlow<Long>,
@@ -3037,14 +2999,6 @@ fun getEntryProvider(
             PlaybackBenchmarkSettingsScreen(onNavigateBack = { navigator.goBack() })
         }
 
-        entry<Screen.Downloads>(metadata = navTabMetadata) {
-            DownloadsScreen(
-                onNavigateBack = { navigator.goBack() },
-                requestCancelAllConfirmation = pendingCancelAllDownloads(),
-                onCancelAllConfirmationShown = onCancelAllDownloadsPromptShown,
-            )
-        }
-
         entry<Screen.Storage>(metadata = navTabMetadata) {
             StorageSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
@@ -3103,30 +3057,6 @@ private fun MetrolistKeepScreenOnEffect(
     DisposableEffect(hostView, keepScreenOn) {
         hostView.keepScreenOn = keepScreenOn
         onDispose { hostView.keepScreenOn = false }
-    }
-}
-
-@Composable
-private fun LibraryDownloadsTopBarAction(
-    downloadManager: SongDownloadManager,
-    floating: Boolean,
-    onClick: () -> Unit,
-) {
-    val hasRunnableDownloads by remember(downloadManager) {
-        downloadManager.requests
-            .map { requests -> requests.any { it.state.isRunnable } }
-            .distinctUntilChanged()
-    }.collectAsState(initial = false)
-    if (hasRunnableDownloads) {
-        TopBarIconButton(
-            floating = floating,
-            onClick = onClick,
-        ) {
-            Icon(
-                MetrolistIcons.Outlined.Download,
-                contentDescription = stringResource(Res.string.downloads),
-            )
-        }
     }
 }
 
