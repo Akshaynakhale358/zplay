@@ -158,8 +158,6 @@ internal fun MobileItemMenu(
                                 { BlockedContent.blockArtist(artist) }
                             },
                         onSuggestToHost = { listenTogetherManager.suggestTrack(song) },
-                        downloadState = null,
-                        onDownload = null,
                         onPlay =
                             if (isGuest) {
                                 null
@@ -247,8 +245,6 @@ internal fun MobileItemMenu(
                             },
                         onDismiss = { onDismiss() },
                         isPinned = pin.isPinned,
-                        downloadState = null,
-                        onDownload = null,
                         onExport = { onExportPlaylist(item) },
                         onPlay = playbackActions::play,
                         onShuffle = playbackActions::shuffle,
@@ -330,8 +326,6 @@ internal fun MobileItemMenu(
                         },
                         onDismiss = { onDismiss() },
                         isPinned = pin.isPinned,
-                        downloadState = null,
-                        onDownload = null,
                         onPlay = playbackActions::play,
                         onShuffle = playbackActions::shuffle,
                         onPlayNext = playbackActions::playNext,
