@@ -1385,14 +1385,12 @@ fun PlayerScreen(
             Settings.shared.showsAnimatedCovers,
             Settings.shared.canvasContentOrder,
             Settings.shared.canvasEnabledSources,
-            Settings.shared.musicVideoPlaybackEnabled,
-            Settings.shared.animatedCoverResolution,
+                Settings.shared.animatedCoverResolution,
             prefersTallCover,
         ) { if (artworkAllowedOnNetwork) canvasLayers.select(currentSong, platform, preferTall = prefersTallCover) else null }
-    val canRenderCanvasThumbnail =
-        Settings.shared.isCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
+    val canRenderCanvasThumbnail = false
     val isArtworkCover = currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC
-    val renderAnimatedCover = artworkAllowedOnNetwork && canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
+    val renderAnimatedCover = false
     // A blend shows both still covers, so the animated one makes room and stops decoding.
     var mixing by remember { mutableStateOf(false) }
     val artworkOverlayContent by rememberUpdatedState<@Composable (Modifier) -> Unit> { artworkModifier ->

@@ -25,7 +25,6 @@ data class PlayerArtworkCrossfade(
 
 @Stable
 interface PlayerPlatform {
-    val supportsVideoPlayback: Boolean
     val supportsCasting: Boolean
 
     fun canvasCacheKey(

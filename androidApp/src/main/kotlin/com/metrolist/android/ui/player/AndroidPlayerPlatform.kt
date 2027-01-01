@@ -90,7 +90,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
 import com.metrolist.shared.ui.menu.LyricsMenu as SharedLyricsMenu
@@ -101,7 +100,6 @@ class AndroidPlayerPlatform(
     private val playerConnection: PlayerConnection,
     private val listenTogetherManager: ListenTogetherManager?,
 ) : PlayerPlatform {
-    override val supportsVideoPlayback = false
     override val supportsCasting = true
 
     @Composable
@@ -269,11 +267,27 @@ class AndroidPlayerPlatform(
         playing = playing,
         clips = clips,
         cropLetterbox = cropLetterbox,
-        dataSourceFactory = remember(videoBytes) { videoBytes?.let { bytes -> DataSource.Factory { ByteArrayDataSource(bytes) } } },
-        onError = onError,
-        onReadyChanged = onReadyChanged,
-        onFrame = onFrame,
-    )
+        dataSourceFactory = remember(videoBytes) {
+        Unit
+    }
+
+    @Composable
+    override fun AnimatedCoverVideo(
+        url: String,
+        headers: Map<String, String>,
+        playbackResource: PlaybackResource?,
+        cacheKey: String?,
+        videoBytes: ByteArray?,
+        clips: List<YouTubeCanvasClip>,
+        cropLetterbox: Boolean,
+        playing: Boolean,
+        onError: (() -> Unit)?,
+        onReadyChanged: ((Boolean) -> Unit)?,
+        onFrame: ((ImageBitmap?) -> Unit)?,
+        modifier: Modifier,
+    ) {
+        Unit
+    }
 
     @Composable
     override fun PlayerMenu(
