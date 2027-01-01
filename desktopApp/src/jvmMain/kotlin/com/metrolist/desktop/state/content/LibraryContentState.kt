@@ -4,8 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.metrolist.desktop.state.app.AppState
-import com.metrolist.desktop.storage.DownloadManager
-import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.model.AlbumItem
@@ -23,8 +21,6 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.utils.XdgUtils
 import com.metrolist.shared.viewmodels.LibraryViewModel
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -40,23 +36,12 @@ object LibraryContentState {
         LibraryViewModel(
             AppState.scope,
             database,
-            DownloadManager.downloadStates.map { states -> states.filterValues { it == DownloadState.DOWNLOADED }.keys },
-            downloadedSongDates =
-                combine(DownloadManager.downloadedFiles, DownloadManager.downloadStates) { files, states ->
-                    files.filter { states[it.songId] == DownloadState.DOWNLOADED }.associate { it.songId to it.downloadDate }
-                },
         )
     var libraryItems by mutableStateOf<List<YTItem>>(emptyList())
         private set
     var libraryAlbums by mutableStateOf<List<AlbumItem>>(emptyList())
         private set
     var libraryArtists by mutableStateOf<List<ArtistItem>>(emptyList())
-        private set
-    var downloadedSongs by mutableStateOf<List<SongItem>>(emptyList())
-        private set
-    var downloadedAlbums by mutableStateOf<List<AlbumItem>>(emptyList())
-        private set
-    var downloadedCollectionSongIds by mutableStateOf<Map<String, List<String>>>(emptyMap())
         private set
     var libraryError by mutableStateOf(false)
         private set
@@ -71,9 +56,6 @@ object LibraryContentState {
                 libraryItems = state.items
                 libraryAlbums = state.albums
                 libraryArtists = state.artists
-                downloadedSongs = state.downloadedSongs
-                downloadedAlbums = state.downloadedAlbums
-                downloadedCollectionSongIds = state.downloadedCollectionSongIds
                 isLibraryLoading = state.isLoading || state.isRefreshing
                 libraryError = state.error
             }
