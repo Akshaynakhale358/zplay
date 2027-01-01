@@ -239,12 +239,8 @@ fun AutoPlaylistScreen(
             Settings.shared
                 .playlistCollectionSorting(
                     "special:$currentType",
-                    if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else Settings.shared.cachedCollectionSort,
-                    if (currentType == "downloaded") {
-                        Settings.shared.downloadedCollectionSortDirection
-                    } else {
-                        Settings.shared.cachedCollectionSortDirection
-                    },
+                    Settings.shared.cachedCollectionSort,
+                    Settings.shared.cachedCollectionSortDirection,
                 ).direction,
         )
     }
@@ -253,7 +249,7 @@ fun AutoPlaylistScreen(
             Settings.shared
                 .playlistCollectionSorting(
                     "special:$currentType",
-                    if (currentType == "downloaded") Settings.shared.downloadedCollectionSort else Settings.shared.cachedCollectionSort,
+                    Settings.shared.cachedCollectionSort,
                     if (currentType == "downloaded") {
                         Settings.shared.downloadedCollectionSortDirection
                     } else {
@@ -267,7 +263,7 @@ fun AutoPlaylistScreen(
     }
     val countIds =
         remember(currentType, collectionSort, collectionEntries) {
-            if (currentType in setOf("downloaded", "cached") && collectionSort == CollectionSort.MOST_PLAYED) {
+            if (currentType in setOf("cached") && collectionSort == CollectionSort.MOST_PLAYED) {
                 collectionEntries.map { it.songId }
             } else {
                 emptyList()
@@ -336,7 +332,7 @@ fun AutoPlaylistScreen(
         }
     }
 
-    val isStoredCollection = currentType == "downloaded" || currentType == "cached"
+    val isStoredCollection = currentType == "cached"
     val isUploadedCollection = currentType == "uploaded"
     val isLikedCollection = currentType == "liked"
     val isPodcastCollection = currentType == "podcasts" || currentType == "SE"
@@ -731,7 +727,7 @@ fun AutoPlaylistScreen(
                         { SongLikeState.removeLikes(selectedSongs.map { it.id }) }
                     }
 
-                    currentType == "downloaded" || currentType == "cached" -> {
+                    currentType == "cached" -> {
                         { pendingRemovalIds = selectedSongs.mapTo(mutableSetOf()) { it.id } }
                     }
 
@@ -740,7 +736,7 @@ fun AutoPlaylistScreen(
                     }
                 },
             removeLabel =
-                if (currentType == "downloaded" || currentType == "cached") {
+                if (currentType == "cached") {
                     stringResource(Res.string.remove_selected_count, selectedSongs.size)
                 } else {
                     null
@@ -783,7 +779,7 @@ fun AutoPlaylistScreen(
                                     ({ showCollectionMenu = true })
                                 }
 
-                                "downloaded", "cached" -> {
+                                "cached" -> {
                                     ({ showClearConfirmation = true })
                                 }
 
@@ -821,13 +817,13 @@ fun AutoPlaylistScreen(
                                     Icon(
                                         imageVector =
                                             when (currentType) {
-                                                "downloaded", "cached" -> MetrolistIcons.Outlined.Delete
+                                                "cached" -> MetrolistIcons.Outlined.Delete
                                                 "uploaded" -> MetrolistIcons.Outlined.CloudUpload
                                                 else -> MetrolistIcons.Default.MoreVert
                                             },
                                         contentDescription =
                                             when (currentType) {
-                                                "downloaded", "cached" -> stringResource(Res.string.stored_clear_collection)
+                                                "cached" -> stringResource(Res.string.stored_clear_collection)
                                                 "uploaded" -> stringResource(Res.string.upload)
                                                 else -> stringResource(Res.string.more_actions)
                                             },
