@@ -1694,18 +1694,6 @@ class PlayerConnection(
         playNext: Boolean,
     ) = addToQueue(listOf(song), playNext)
 
-    fun addDownloadedAlbumToQueue(
-        songs: List<SongItem>,
-        downloadedSongIds: Set<String>,
-        playNext: Boolean = false,
-    ) {
-        if (deferUntilConnected { addDownloadedAlbumToQueue(songs, downloadedSongIds, playNext) }) return
-        val remotePlayback =
-            _castState.value.isConnected || AndroidListenTogetherManager.currentManager?.hasActiveOrPendingRoom == true ||
-                AndroidDeviceConnect.manager.remote.willStartRemotePlayback
-        addToQueue(downloadedAlbumQueueSongs(songs, downloadedSongIds, remotePlayback), playNext)
-    }
-
     fun addToQueue(
         songs: List<SongItem>,
         playNext: Boolean = false,
