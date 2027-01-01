@@ -1244,7 +1244,6 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
-    val videoPlaybackResource = playbackResource?.takeIf { false }
 
     LaunchedEffect(isPlayerContentVisible, isScreenVisible, playbackResource?.videoId, currentSong?.id) {
         val mediaId = playerConnection?.currentPlaybackResource?.value?.videoId
@@ -2939,11 +2938,7 @@ fun PlayerScreen(
                                                             !usesCanvasThumbnail &&
                                                             !artworkBesideTitle &&
                                                             currentSong?.displayThumbnail != null &&
-                                                            !(
-                                                                isVideoModeActive &&
-                                                                    videoPlaybackResource?.hasVideo == true &&
-                                                                    bottomSheetState.isCollapsed
-                                                            )
+
                                                     ArtworkCardVisibility(showsArtworkCard, this@AnimatedContent.transition) {
                                                         val cardVisibilityScope = this
                                                         with(sharedTransitionScope) {
