@@ -1,5 +1,7 @@
 package com.metrolist.shared.storage
 
+import com.metrolist.shared.db.entities.CachedAudioEntity
+import com.metrolist.shared.db.entities.KIND_CACHE
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 
@@ -19,3 +21,5 @@ internal fun isTrustedPlaybackAudioUrl(value: String): Boolean {
     }
 
 internal const val MINIMUM_PLAYBACK_AUDIO_BYTES = 1_024L
+internal fun isAvailableCachedAudio(entry: CachedAudioEntity): Boolean = entry.kind == KIND_CACHE
+
