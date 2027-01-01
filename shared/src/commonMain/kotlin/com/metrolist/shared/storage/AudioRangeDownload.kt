@@ -63,7 +63,7 @@ internal suspend fun downloadAudioWithRanges(
             }
         }
     }
-    check(isCompleteAudioDownload(written, first.total)) { "Downloaded audio is incomplete or too small" }
+    check(written >= MINIMUM_PLAYBACK_AUDIO_BYTES && written == first.total) { "Cached playback audio is incomplete or too small" }
     return first.mimeType to written
 }
 
