@@ -63,7 +63,7 @@ internal class AndroidDeviceConnectPlayback(
     private val history: AndroidListeningHistory,
     private val repeatMode: MutableStateFlow<Int>,
     private val shuffleModeEnabled: MutableStateFlow<Boolean>,
-    private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
+    private val fetchPlaybackResource: suspend (SongItem) -> PlaybackResource?,
     private val skipsFailedSongs: () -> Boolean,
     private val isCasting: () -> Boolean,
     private val onSave: () -> Unit,
@@ -205,7 +205,7 @@ internal class AndroidDeviceConnectPlayback(
                     val started =
                         queue.withQueueLoading(isPlaybackLoading = true) {
                             val resource =
-                                fetchPlaybackResource(song, false)
+                                fetchPlaybackResource(song)
                                     ?: throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                             if (playbackReleased || !shouldCommit()) return@withQueueLoading false
                             player.prepareAndPlay(

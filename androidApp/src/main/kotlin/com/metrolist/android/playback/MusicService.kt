@@ -753,8 +753,8 @@ class MusicService :
                     mixingAnalysis.enqueueAndAwait(playlistId, listOf(from, to))
                     database.dao().mixingPair(playlistId, from.id, to.id)
                 },
-                fetchPlaybackResource = { song, wantVideo, readSpanProbe ->
-                    fetchPlaybackResource(song, wantVideo, readSpanProbe).resource
+                fetchPlaybackResource = { song, _, readSpanProbe ->
+                    fetchPlaybackResource(song, readSpanProbe = readSpanProbe).resource
                 },
                 episodeResumePosition = { song, duration ->
                     withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = duration) }
@@ -842,7 +842,7 @@ class MusicService :
                 history = listeningHistory,
                 repeatMode = _repeatMode,
                 shuffleModeEnabled = _shuffleModeEnabled,
-                fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
+                fetchPlaybackResource = { song -> fetchPlaybackResource(song).resource },
                 skipsFailedSongs = { skipsFailedSongs(wantsPlayback = true) },
                 isCasting = { castManager.state.value.status != CastConnectionStatus.DISCONNECTED },
                 onSave = ::savePlaybackState,
@@ -2662,7 +2662,7 @@ class MusicService :
 
             suspend fun resolveWithinBudget(video: Boolean = wantVideo): PlaybackFetchResult =
                 withQueuePlaybackResolveDeadline(resolveBudget.deadlineAtMs, SystemClock::elapsedRealtime) {
-                    fetchPlaybackResource(playbackSong, wantVideo = video)
+                    fetchPlaybackResource(playbackSong)
                 } ?: PlaybackFetchResult(
                     errorReason = resolveTimeoutMessage,
                     failure = TimeoutException("Queue stream resolution exceeded its deadline"),
@@ -3833,7 +3833,7 @@ class MusicService :
 
     /** A complete local copy of [song] with its loudness gain, for the transition editor's live preview. */
     suspend fun mixPreviewSource(song: SongItem): MixPreviewSource? {
-        val resource = fetchPlaybackResource(song, wantVideo = false).resource
+        val resource = fetchPlaybackResource(song).resource
         // Analysis may have kept verified audio even when the regular player has no offline source.
         val file = audioCacheManager.automixSourceFile(song, resource, urgent = true, localOnly = resource == null) ?: return null
         if (resource != null) return MixPreviewSource(file.path, resource.normalizationGain())
@@ -3853,10 +3853,8 @@ class MusicService :
         }
     }
 
-    @Suppress("UNUSED_PARAMETER")
     private suspend fun fetchPlaybackResource(
         song: SongItem,
-        wantVideo: Boolean = false,
         readSpanProbe: Boolean = false,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {

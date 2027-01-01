@@ -71,7 +71,7 @@ internal class AndroidQueueTransitions(
     private val audioCacheManager: AudioCacheManager,
     private val queue: AndroidQueueCoordinator,
     private val isCasting: () -> Boolean,
-    private val fetchPlaybackResource: suspend (SongItem, Boolean, Boolean) -> PlaybackResource?,
+    private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
     private val onPreloadFailure: suspend (PlaybackResource, SongItem, Boolean, Throwable) -> Unit,
     private val onAdvance: suspend () -> Unit,
     /** A mixed playlist's saved transition and stored analyses for a pair. */
@@ -512,7 +512,7 @@ internal class AndroidQueueTransitions(
         val cachedAudio = audioCacheManager.getCachedPlaybackResource(sourceSong)
         var playbackSong = sourceSong
         var playbackPositionMs = 0L
-        var resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false, false)
+        var resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false)
         if (resource == null) return false
         if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) return true
         if (playbackSong.isPodcast && episodeResumePosition(playbackSong, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) {
