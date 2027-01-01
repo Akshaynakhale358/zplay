@@ -3012,7 +3012,6 @@ fun getEntryProvider(
                     navigator.goBack()
                     if (!navigator.state.topLevelRoute.isVisibleNavigationScreen()) navigator.navigate(target)
                 },
-                onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
                 onNavigateToArtist = { artistId -> navigator.navigate(Screen.Artist(artistId)) },
             )
         }
