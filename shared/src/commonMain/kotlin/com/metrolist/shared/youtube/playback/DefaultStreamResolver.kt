@@ -781,7 +781,7 @@ class DefaultStreamResolver(
         ): ExtractedStream? =
             try {
                 extractor
-                    .extract(extractVideoId, retryHints, exclusions, audioQuality)
+                    .extract(videoId, retryHints, exclusions, audioQuality)
                     .also { PlaybackClientStats.recordAttempts(it?.streamDiagnostics) }
             } catch (error: StreamResolveException) {
                 PlaybackClientStats.recordAttempts(error.diagnostics)
@@ -936,13 +936,7 @@ class DefaultStreamResolver(
             )
                 ?: run {
                     val hlsResource =
-                        resolveHlsStream(
-                            videoId,
-                            extractVideoId,
-                            extractWantVideo,
-                            hints.maxVideoHeight,
-                            sourceSong?.duration,
-                        )
+                        resolveHlsStream(videoId, sourceSong?.duration)
                     if (hlsResource != null) {
                         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                         YtLogger.d(
@@ -981,13 +975,7 @@ class DefaultStreamResolver(
                 }
         if (isLiveStreamUrl(stream.audioUrl)) {
             val hlsResource =
-                resolveHlsStream(
-                    videoId,
-                    extractVideoId,
-                    extractWantVideo,
-                    hints.maxVideoHeight,
-                    stream.finiteDurationSeconds ?: sourceSong?.duration,
-                )
+                resolveHlsStream(videoId, stream.finiteDurationSeconds ?: sourceSong?.duration)
             if (hlsResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve HLS stream fallback success client=${hlsResource.clientName} elapsed=${elapsed}ms")
@@ -1020,7 +1008,7 @@ class DefaultStreamResolver(
                 "profile=${stream.profileId} itag=${stream.itag} videoItag=${stream.videoItag ?: "none"} elapsed=${elapsed}ms",
         )
 
-        // Keep the queue audio ID as the resource identity even when extracting its music-video counterpart.
+        // Keep the queue song ID as the resource identity for the resolved audio stream.
         val resourceSessionFingerprint = playbackSessionFingerprint()
         val attestationReported = atomic(false)
         val resource =
