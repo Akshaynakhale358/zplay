@@ -6,11 +6,8 @@ import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.playback.MixingPair
 import com.metrolist.shared.playback.MixingTransitionChanges
 import com.metrolist.shared.playback.PLAYBACK_FORWARD_PRE_CACHE_COUNT
@@ -72,7 +69,6 @@ internal class AndroidQueueTransitions(
     private val player: AndroidPlaybackPlayer,
     private val scope: CoroutineScope,
     private val audioCacheManager: AudioCacheManager,
-    private val musicVideoResolver: MusicVideoResolver,
     private val queue: AndroidQueueCoordinator,
     private val isCasting: () -> Boolean,
     private val fetchPlaybackResource: suspend (SongItem, Boolean, Boolean) -> PlaybackResource?,
@@ -483,14 +479,7 @@ internal class AndroidQueueTransitions(
                 ?.takeIf { it.id == trigger.nextVideoId } ?: return
         if (SoundProof.matches(nextSong)) return
         val sourceSong = SongMetadataState.apply(nextSong)
-        val wantNextVideo =
-            shouldRequestQueueVideo(
-                isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
-                isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
-                isPodcast = nextSong.isPodcast,
-                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-            )
+        val wantNextVideo = false
         val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, nextSong.id, wantNextVideo)
         if (nextTrackPreloadAttempt == attempt) return
         cancelNextTrackPreload(resetAttempt = false)
@@ -521,38 +510,10 @@ internal class AndroidQueueTransitions(
         attempt: NextTrackPreloadAttempt,
     ): Boolean {
         val preloadAudioQuality = Settings.shared.audioQuality
-        val cachedAudio =
-            if (!wantNextVideo && sourceSong.canSwitchToAudioTrack) {
-                audioCacheManager.getCachedPlaybackResource(sourceSong)
-            } else {
-                null
-            }
-        val selection =
-            resolveAndroidAudioTrackSelection(
-                sourceSong = sourceSong,
-                positionMs = 0L,
-                wantVideo = wantNextVideo,
-                cachedAudio = cachedAudio,
-                allowCounterpartLookup =
-                    canSwapToAudioCounterpart(
-                        videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                        networkConnected = PlaybackNetworkStateStore.current.connected,
-                        // The shared queue must keep its track IDs, so a session target plays each entry as queued.
-                        remotePlaybackActive = AndroidDeviceConnect.manager.remote.isActive,
-                        guestPlaybackLocked = AndroidListenTogetherManager.isGuestPlaybackLocked,
-                        mixed = player.isMixing(sourceSong),
-                    ),
-                isCounterpartAllowed = { !BlockedContent.isBlocked(it) && !SoundProof.matches(it) },
-                resolveMusicTrack = musicVideoResolver::resolveMusicTrack,
-            )
-        var playbackSong = selection.song
-        var playbackPositionMs = selection.positionMs
-        var resource = selection.cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo, false)
-        if (resource == null && playbackSong.id != nextSong.id) {
-            playbackSong = sourceSong
-            playbackPositionMs = 0L
-            resource = cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo, false)
-        }
+        val cachedAudio = audioCacheManager.getCachedPlaybackResource(sourceSong)
+        var playbackSong = sourceSong
+        var playbackPositionMs = 0L
+        var resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false, false)
         if (resource == null) return false
         if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) return true
         if (playbackSong.isPodcast && episodeResumePosition(playbackSong, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) {
@@ -580,7 +541,7 @@ internal class AndroidQueueTransitions(
         if (token == null && playbackSong.id != nextSong.id) {
             playbackSong = sourceSong
             playbackPositionMs = 0L
-            resource = cachedAudio ?: fetchPlaybackResource(playbackSong, wantNextVideo, false) ?: return false
+            resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false, false) ?: return false
             token = prepare(resource, playbackPositionMs)
         }
         val preparedToken = token ?: return false
