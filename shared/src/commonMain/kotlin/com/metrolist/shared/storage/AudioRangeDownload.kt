@@ -141,7 +141,7 @@ internal suspend fun fetchAudioRange(
                             val count = channel.readAvailable(buffer, 0, buffer.size)
                             if (count < 0) break
                             if (count == 0) continue
-                            check(canWriteAudioChunk(received, count.toLong(), responseBytes ?: maxBytes, 0L)) {
+                            check(canWritePlaybackAudioChunk(received, count.toLong(), responseBytes ?: maxBytes, 0L)) {
                                 "Audio response exceeds expected size"
                             }
                             write(start + received, buffer, count)
@@ -154,7 +154,7 @@ internal suspend fun fetchAudioRange(
                     }
                 }
         val target = redirect ?: return requireNotNull(result)
-        check(canFollowAudioDownloadRedirect(redirects, target)) { "Audio redirect is untrusted or exceeded the redirect limit" }
+        check(canFollowPlaybackAudioRedirect(redirects, target)) { "Audio redirect is untrusted or exceeded the redirect limit" }
         redirects++
         url = target
     }
@@ -171,3 +171,22 @@ internal class AudioRangeHttpStatusException(
     override val playbackHttpStatusCode: Int,
 ) : IllegalStateException("Audio request failed with HTTP $playbackHttpStatusCode"),
     PlaybackHttpStatusCarrier
+
+
+private fun canWritePlaybackAudioChunk(
+    writtenBytes: Long,
+    chunkBytes: Long,
+    availableBytes: Long,
+    reservedBytes: Long,
+): Boolean {
+    if (writtenBytes < 0L || chunkBytes <= 0L || availableBytes < 0L || reservedBytes < 0L) return false
+    val writableBytes = (availableBytes - reservedBytes).coerceAtLeast(0L)
+    return writtenBytes <= writableBytes && chunkBytes <= writableBytes - writtenBytes
+}
+
+private fun canFollowPlaybackAudioRedirect(
+    redirectCount: Int,
+    targetUrl: String,
+): Boolean = redirectCount in 0 until MAX_PLAYBACK_AUDIO_REDIRECTS && isTrustedPlaybackAudioUrl(targetUrl)
+
+private const val MAX_PLAYBACK_AUDIO_REDIRECTS = 5
