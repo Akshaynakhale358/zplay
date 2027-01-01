@@ -585,10 +585,6 @@ fun SettingsScreen(
                                 playerConnection?.applyAudioPreferences()
                             }
 
-                            SettingsChangeEffect.VIDEO_PLAYBACK -> {
-                                if (value == false) playerConnection?.setVideoMode(false)
-                            }
-
                             SettingsChangeEffect.SENTRY -> {
                                 value?.let(SentryManager::setEnabled)
                             }

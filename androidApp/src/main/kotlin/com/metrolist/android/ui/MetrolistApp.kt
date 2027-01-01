@@ -2674,7 +2674,7 @@ fun getEntryProvider(
                 browseId = browse.browseId,
                 params = browse.params,
                 title = browse.title,
-                startVideo = browse.startVideo,
+                startVideo = false,
                 artistId = browse.artistId,
                 onBackClick = { navigator.goBack() },
                 onNavigateToAlbum = { albumId -> navigator.navigate(Screen.Album(albumId)) },
