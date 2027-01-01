@@ -512,7 +512,7 @@ internal class AndroidQueueTransitions(
         var playbackPositionMs = 0L
         var resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false)
         if (resource == null) return false
-        if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) return true
+        if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong)) return true
         if (playbackSong.isPodcast && episodeResumePosition(playbackSong, resource.durationSeconds?.times(1000L) ?: 0L) > 0L) {
             return true
         }
@@ -542,7 +542,7 @@ internal class AndroidQueueTransitions(
             token = prepare(resource, playbackPositionMs)
         }
         val preparedToken = token ?: return false
-        if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) {
+        if (!isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong)) {
             if (player.isPreloadedPlaybackActive(preparedToken)) player.cancelNext()
             return true
         }
@@ -572,7 +572,7 @@ internal class AndroidQueueTransitions(
                 .distinctUntilChanged()
         edits.combine(gains) { _, gain -> gain }.collectLatest { gain ->
             fun isCurrentMix() =
-                isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo) &&
+                isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong) &&
                     isMixing(player.currentSong.value, nextSong) && origin == player.mixingOrigin && gain == gainRatio()
 
             try {
