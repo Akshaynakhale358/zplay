@@ -538,7 +538,7 @@ fun SettingsScreen(
                                 }
 
                                 SettingsPageId.STORAGE -> {
-                                    StorageSettingsScreen(onBack, onNavigateToDownloads)
+                                    StorageSettingsScreen(onBack)
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {

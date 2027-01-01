@@ -150,7 +150,6 @@ import androidx.compose.ui.res.stringResource as androidStringResource
 @Composable
 fun StorageSettingsScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToDownloads: () -> Unit,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
     var importResult by remember { mutableStateOf<String?>(null) }
