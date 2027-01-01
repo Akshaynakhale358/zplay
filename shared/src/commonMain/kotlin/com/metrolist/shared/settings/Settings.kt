@@ -184,7 +184,6 @@ import com.metrolist.shared.constants.MultilineSongTitlesKey
 import com.metrolist.shared.constants.MusicMembershipKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
 import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
-import com.metrolist.shared.constants.MusicVideoQualityKey
 import com.metrolist.shared.constants.OfflineModeKey
 import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
@@ -1111,7 +1110,6 @@ class Settings(
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
     var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
-    var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
     var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
 
     var libraryViewType by preference(LibraryViewType.LIST)

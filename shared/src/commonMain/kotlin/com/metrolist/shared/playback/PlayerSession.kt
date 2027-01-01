@@ -5,7 +5,6 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.StateFlow
@@ -137,8 +136,6 @@ interface PlayerSession {
     fun toggleVideoMode()
 
     fun setVideoMode(wantVideo: Boolean)
-
-    fun changeMusicVideoResolution(quality: MusicVideoQuality)
 
     fun startSleepTimer(
         durationMs: Long,

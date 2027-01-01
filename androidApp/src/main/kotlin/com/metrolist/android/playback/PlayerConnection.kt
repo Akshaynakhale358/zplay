@@ -49,7 +49,6 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.queuePlaylist
 import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -1948,8 +1947,6 @@ class PlayerConnection(
     }
 
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
-
-    override fun changeMusicVideoResolution(quality: MusicVideoQuality) = Unit
 
     override fun toggleVideoMode() = Unit
 
