@@ -9,17 +9,14 @@ import coil3.decode.BlackholeDecoder
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
 import com.metrolist.innertubex.extraction.AudioQuality
-import com.metrolist.innertubex.extraction.ContentHints
 import com.metrolist.shared.api.artwork.AnimatedArtworkService
 import com.metrolist.shared.api.artwork.CanvasArtworkState
 import com.metrolist.shared.api.artwork.CanvasContentSource
-import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.artwork.isEnabled
 import com.metrolist.shared.api.artwork.youtubeCanvasPlaybackClips
 import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsTranslationSettingsChange
 import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.lyrics.lyricsTranslationSettingsChanges
 import com.metrolist.shared.generated.resources.Res
@@ -39,7 +36,6 @@ import com.metrolist.shared.model.MlxMeta
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.artworkExplicitness
-import com.metrolist.shared.model.canSwitchToMusicVideo
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isOfficialVideoType
 import com.metrolist.shared.model.isPodcast
@@ -58,7 +54,6 @@ import com.metrolist.shared.repository.isLocalLyricsProvider
 import com.metrolist.shared.repository.prefersLyrics
 import com.metrolist.shared.settings.AnimatedCoverResolution
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.PlayerBackgroundStyle
 import com.metrolist.shared.settings.PlayerThumbnailStyle
 import com.metrolist.shared.settings.Settings
@@ -74,7 +69,6 @@ import com.metrolist.shared.utils.collectLatestWhileVisible
 import com.metrolist.shared.youtube.playback.PlaybackEventKind
 import com.metrolist.shared.youtube.playback.PlaybackEventLog
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
-import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,23 +138,6 @@ interface PlayerPlatformServices {
         primaryArtist: String?,
         videoId: String?,
     ): String?
-
-    fun musicVideoCanvasHints(
-        song: SongItem,
-        quality: MusicVideoQuality,
-    ): ContentHints
-
-    suspend fun cachedMusicVideoCanvas(
-        songId: String,
-        quality: MusicVideoQuality,
-    ): PlayerViewModel.MusicVideoCanvas? = null
-
-    suspend fun prepareMusicVideoCanvas(
-        songId: String,
-        canvas: PlayerViewModel.MusicVideoCanvas,
-        quality: MusicVideoQuality,
-        preload: Boolean,
-    ): PlayerViewModel.MusicVideoCanvas = canvas
 
     suspend fun cachedAnimatedCover(
         songId: String,
@@ -304,8 +281,7 @@ class PlayerViewModel(
                                 appleMusicAnimatedCoverUrl = previousAppleMusicAnimatedCoverUrl ?: preloaded?.appleMusicAnimatedCoverUrl,
                                 appleMusicTallAnimatedCoverUrl =
                                     previousAppleMusicTallAnimatedCoverUrl ?: preloaded?.appleMusicTallAnimatedCoverUrl,
-                                musicVideoCanvas = previousMusicVideoCanvas ?: preloaded?.musicVideoCanvas,
-                                canvasState = preloaded?.canvasState ?: previousCanvasState,
+                                                    canvasState = preloaded?.canvasState ?: previousCanvasState,
                                 pendingCanvasSources =
                                     if (isNewSong) {
                                         emptySet()
@@ -528,7 +504,7 @@ class PlayerViewModel(
             _uiState.value.currentSong
                 ?.takeIf {
                     Settings.shared.isAnimatedArtworkAllowedOnNetwork() &&
-                        (it.musicVideoCanvas != null || it.spotifyAnimatedCoverUrl != null || it.appleMusicAnimatedCoverUrl != null)
+                        (it.spotifyAnimatedCoverUrl != null || it.appleMusicAnimatedCoverUrl != null)
                 }?.let { canvasPreloader.rememberCurrent(it.id, it) }
         }.launchIn(viewModelScope)
         _uiState
@@ -536,7 +512,7 @@ class PlayerViewModel(
             .distinctUntilChanged()
             .onEach { song ->
                 if (song != null && platform.supportsCanvasPreloading && Settings.shared.isAnimatedArtworkAllowedOnNetwork() &&
-                    (song.musicVideoCanvas != null || song.spotifyAnimatedCoverUrl != null || song.appleMusicAnimatedCoverUrl != null)
+                    (song.spotifyAnimatedCoverUrl != null || song.appleMusicAnimatedCoverUrl != null)
                 ) {
                     canvasPreloader.rememberCurrent(song.id, song)
                 }
@@ -612,8 +588,7 @@ class PlayerViewModel(
                                 spotifyAnimatedCoverUrl = null,
                                 appleMusicAnimatedCoverUrl = null,
                                 appleMusicTallAnimatedCoverUrl = null,
-                                musicVideoCanvas = null,
-                                canvasState = CanvasArtworkState.NOT_REQUESTED,
+                                                    canvasState = CanvasArtworkState.NOT_REQUESTED,
                                 pendingCanvasSources = emptySet(),
                             ),
                     )
@@ -695,8 +670,6 @@ class PlayerViewModel(
         if (_uiState.value.currentSong?.id != songId) return
         animatedCoverFetch.invalidate()
     }
-
-    fun retryMusicVideoCanvas(songId: String, url: String) = Unit
 
     private fun fetchAnimatedCover(
         song: SongItem,
@@ -875,7 +848,6 @@ class PlayerViewModel(
             spotifyAnimatedCoverUrl = spotify,
             appleMusicAnimatedCoverUrl = apple,
             appleMusicTallAnimatedCoverUrl = appleTall,
-            musicVideoCanvas = musicVideo,
             canvasState = if (covers.spotify != null) CanvasArtworkState.AVAILABLE else CanvasArtworkState.UNAVAILABLE,
         )
     }
@@ -1596,16 +1568,6 @@ class PlayerViewModel(
             }
     }
 
-    data class MusicVideoCanvas(
-        val resource: PlaybackResource,
-        val clips: List<YouTubeCanvasClip>,
-        val cacheKey: String? = null,
-        val videoBytes: ByteArray? = null,
-        val cachedUrl: String? = null,
-    ) {
-        val url: String get() = cachedUrl ?: resource.videoUrl.orEmpty()
-    }
-
     data class PlayerUiState(
         val nextCanvasSongId: String? = null,
         val previousCanvasSongId: String? = null,
@@ -1684,7 +1646,6 @@ class PlayerViewModel(
         val spotifyAnimatedCoverUrl: String? = null,
         val appleMusicAnimatedCoverUrl: String? = null,
         val appleMusicTallAnimatedCoverUrl: String? = null,
-        val musicVideoCanvas: MusicVideoCanvas? = null,
         val canvasState: CanvasArtworkState = CanvasArtworkState.NOT_REQUESTED,
         val pendingCanvasSources: Set<CanvasContentSource> = emptySet(),
     ) {
