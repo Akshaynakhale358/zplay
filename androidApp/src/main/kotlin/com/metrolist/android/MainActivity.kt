@@ -262,7 +262,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareIncomingPlayback() {
-        if (!(application as App).onboardingManager.isComplete) return
         val destination = incomingIntentState.value?.toIncomingDestination() as? IncomingDestination.PlayVideo ?: return
         lifecycleScope.launch {
             get<TokenProvider>().prewarm()
