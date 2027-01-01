@@ -258,36 +258,7 @@ class AndroidPlayerPlatform(
         onReadyChanged: ((Boolean) -> Unit)?,
         onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
-    ) = AndroidAnimatedCoverVideo(
-        url = url,
-        modifier = modifier,
-        headers = headers,
-        playbackResource = playbackResource,
-        cacheKey = cacheKey,
-        playing = playing,
-        clips = clips,
-        cropLetterbox = cropLetterbox,
-        dataSourceFactory = remember(videoBytes) {
-        Unit
-    }
-
-    @Composable
-    override fun AnimatedCoverVideo(
-        url: String,
-        headers: Map<String, String>,
-        playbackResource: PlaybackResource?,
-        cacheKey: String?,
-        videoBytes: ByteArray?,
-        clips: List<YouTubeCanvasClip>,
-        cropLetterbox: Boolean,
-        playing: Boolean,
-        onError: (() -> Unit)?,
-        onReadyChanged: ((Boolean) -> Unit)?,
-        onFrame: ((ImageBitmap?) -> Unit)?,
-        modifier: Modifier,
-    ) {
-        Unit
-    }
+    ) = Unit
 
     @Composable
     override fun PlayerMenu(
