@@ -248,10 +248,6 @@ class PlayerViewModel(
                 _uiState.value.currentSong
                     ?.appleMusicTallAnimatedCoverUrl
                     .takeIf { !isNewSong || sameAlbum }
-            val previousMusicVideoCanvas =
-                _uiState.value.currentSong
-                    ?.musicVideoCanvas
-                    .takeUnless { isNewSong }
             val previousCanvasState =
                 _uiState.value.currentSong
                     ?.canvasState
@@ -603,12 +599,7 @@ class PlayerViewModel(
             .onEach { translateLyricsAfterSettingsChange(it) }
             .launchIn(viewModelScope)
 
-        snapshotFlow { Settings.shared.youtubeCanvasQuality }
-            .distinctUntilChanged()
-            .onEach {
-                val current = _uiState.value.currentSong ?: return@onEach
-                _uiState.value = _uiState.value.copy(currentSong = current.copy(musicVideoCanvas = null))
-            }.launchIn(viewModelScope)
+
     }
 
     private fun fetchAlbum(song: SongItem) {
@@ -1133,18 +1124,6 @@ class PlayerViewModel(
 
     fun toggleShuffle() {
         playerConnection.toggleShuffle()
-    }
-
-    fun changeMusicVideoResolution(quality: MusicVideoQuality) {
-        playerConnection.changeMusicVideoResolution(quality)
-    }
-
-    fun toggleVideoMode() {
-        playerConnection.toggleVideoMode()
-    }
-
-    fun setVideoMode(wantVideo: Boolean) {
-        playerConnection.setVideoMode(wantVideo)
     }
 
     fun toggleFullscreen() {
