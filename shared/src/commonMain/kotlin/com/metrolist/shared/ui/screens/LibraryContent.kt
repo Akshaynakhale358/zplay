@@ -288,9 +288,6 @@ fun LibraryContent(
     presentation: LibraryPresentation = remember { LibraryPresentation() },
     albumItems: List<AlbumItem>? = null,
     artistItems: List<ArtistItem>? = null,
-    downloadedItems: List<SongItem> = emptyList(),
-    downloadedAlbums: List<AlbumItem> = emptyList(),
-    downloadedCollectionSongIds: Map<String, List<String>> = emptyMap(),
 ) {
     val currentSongIdState = rememberUpdatedState(currentSongId)
     val isPlayingState = rememberUpdatedState(isPlaying)
@@ -316,20 +313,10 @@ fun LibraryContent(
                 artistItems ?: items
             }
 
-            LibraryFilter.DOWNLOADED -> {
-                remember(items, albumItems, downloadedItems, downloadedAlbums) {
-                    // downloadedAlbums includes partly downloaded albums, which keep isDownloaded false.
-                    downloadedAlbums +
-                        (items + albumItems.orEmpty()).filter {
-                            (it is AlbumItem && it.isDownloaded) || (it is PlaylistItem && it.isDownloaded)
-                        } + downloadedItems
-                }
-            }
-
             LibraryFilter.LIKED -> {
                 val likedSongs by SongLikeState.likedSongsFlow.collectAsStateWithLifecycle()
-                remember(items, likedSongs, downloadedItems) {
-                    val storedSongs = (items.filterIsInstance<SongItem>() + downloadedItems).associateBy(SongItem::id)
+                remember(items, likedSongs) {
+                    val storedSongs = items.filterIsInstance<SongItem>().associateBy(SongItem::id)
                     likedSongs.map { storedSongs[it.id] ?: it }
                 }
             }
