@@ -10,7 +10,6 @@ import com.metrolist.desktop.state.app.AppState
 import com.metrolist.desktop.state.content.ArtistState
 import com.metrolist.desktop.state.content.PodcastState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.ui.components.PodcastContextMenu
 import com.metrolist.shared.model.toSongItem
 import com.metrolist.shared.ui.menu.contextMenuAnchor
@@ -48,7 +47,7 @@ fun PodcastScreen() {
             onToggleEpisodePlayed = PodcastState::setEpisodePlayed,
             onPlayNext = { PlayerState.playNext(it.toSongItem(page?.podcast?.title)) },
             onAddToQueue = { PlayerState.addToQueue(it.toSongItem(page?.podcast?.title)) },
-            onDownload = { DownloadManager.download(it.toSongItem(page?.podcast?.title)) },
+            onDownload = null,
             onShare = { AppState.copyToClipboard(ShareUrls.youtubeMusicSong(it.id)) },
             contentPadding = PaddingValues(bottom = 100.dp),
         )
