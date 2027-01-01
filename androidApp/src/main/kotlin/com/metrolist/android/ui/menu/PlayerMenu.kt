@@ -39,10 +39,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberSliderState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,34 +56,18 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalListenTogetherManager
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
-import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.playback.decodableVideoHeight
 import com.metrolist.android.playback.launchSystemEqualizer
 import com.metrolist.android.ui.component.rememberMetroEqProfilePicker
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_download
-import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.blocked_artists_count
-import com.metrolist.shared.generated.resources.could_not_queue_download
 import com.metrolist.shared.generated.resources.disliked_song
-import com.metrolist.shared.generated.resources.download_not_found
 import com.metrolist.shared.generated.resources.equalizer
 import com.metrolist.shared.generated.resources.listen_together
-import com.metrolist.shared.generated.resources.music_video_quality_auto
-import com.metrolist.shared.generated.resources.music_video_quality_resolution
-import com.metrolist.shared.generated.resources.music_video_resolution
-import com.metrolist.shared.generated.resources.music_video_resolution_current
-import com.metrolist.shared.generated.resources.music_video_resolution_desc
 import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.playback_speed
-import com.metrolist.shared.generated.resources.queued_song
-import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.removed_dislike
-import com.metrolist.shared.generated.resources.removed_download
 import com.metrolist.shared.generated.resources.sleep_timer
 import com.metrolist.shared.generated.resources.song_details
 import com.metrolist.shared.generated.resources.suggested_to_host
@@ -97,11 +79,8 @@ import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.listentogether.ListenTogetherRoomRole
 import com.metrolist.shared.model.previewAspectRatio
 import com.metrolist.shared.playback.LocalPlayerSession
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.settings.displayName
 import com.metrolist.shared.settings.displayNames
-import com.metrolist.shared.settings.targetHeight
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.components.LocalPlayerAppColorScheme
@@ -135,7 +114,6 @@ import com.metrolist.shared.ui.theme.ComponentShapes
 import com.metrolist.shared.utils.formatPlaybackSpeed
 import com.metrolist.shared.viewmodels.PlayerViewModel
 import kotlinx.coroutines.launch
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -180,9 +158,6 @@ fun PlayerMenu(
     val coroutineScope = rememberCoroutineScope()
     val database: MusicDatabase = koinInject()
     val deleteUploadAction = currentSong?.toSongItem()?.let { rememberDeleteUploadAction(it, database, onDismiss) }
-    val downloadManager: SongDownloadManager = koinInject()
-    val audioCacheManager: AudioCacheManager = koinInject()
-    val requireDownloadNotifications = rememberDownloadPermissionGate()
     val listenTogetherManager = LocalListenTogetherManager.current
     val listenTogetherRole by listenTogetherManager?.role?.collectAsState()
         ?: remember { mutableStateOf(ListenTogetherRoomRole.NONE) }
@@ -257,20 +232,7 @@ fun PlayerMenu(
         )
         if (!isTv) return
     }
-    var showVideoResolution by remember { mutableStateOf(false) }
-    var downloadRefreshKey by remember { mutableIntStateOf(0) }
-    var isDownloaded by remember(currentSong?.id) { mutableStateOf(false) }
     val isDisliked = currentSong?.id?.let { SongLikeState.isDislikedAsState(it) } ?: false
-
-    LaunchedEffect(currentSong?.id, downloadRefreshKey) {
-        val songId = currentSong?.id
-        isDownloaded =
-            if (songId == null) {
-                false
-            } else {
-                audioCacheManager.isDownloaded(songId, readSpanProbe = true)
-            }
-    }
 
     val artistAction = artistNavigationMenuAction(currentSong?.artists.orEmpty(), onNavigateToArtist, onDismiss)
     MediaMenuBottomSheet(
@@ -278,19 +240,6 @@ fun PlayerMenu(
         scrollContent = false,
         sheetState = menuSheetState,
     ) {
-        if (showVideoResolution) {
-            VideoResolutionPage(
-                currentHeight = currentPlaybackResource?.videoHeight,
-                availableHeights = currentPlaybackResource?.availableVideoHeights.orEmpty(),
-                selectedQuality = Settings.shared.musicVideoQuality,
-                onSelect = { quality ->
-                    playerViewModel.changeMusicVideoResolution(quality)
-                    showVideoResolution = false
-                    onDismiss()
-                },
-                onBack = { showVideoResolution = false },
-            )
-        } else {
             val motion = rememberNavigationMotion()
             NavigationBackHandler(enabled = showPlaybackSpeed && !isTv) { showPlaybackSpeed = false }
             AnimatedContent(
@@ -460,85 +409,10 @@ fun PlayerMenu(
                                 )
                             }
 
-                            if (uiState.isVideoModeActive && !isInListenTogetherRoom) {
-                                item {
-                                    PlayerMenuActionGroup(
-                                        actions =
-                                            listOf(
-                                                PlayerMenuAction(
-                                                    icon = MetrolistIcons.Outlined.Tune,
-                                                    title = stringResource(Res.string.music_video_resolution),
-                                                    description = stringResource(Res.string.music_video_resolution_desc),
-                                                    onClick = { showVideoResolution = true },
-                                                ),
-                                            ),
-                                    )
-                                }
-                            }
-
                             item {
                                 PlayerMenuActionGroup(
                                     actions =
                                         buildList {
-                                            add(
-                                                PlayerMenuAction(
-                                                    icon =
-                                                        if (isDownloaded) {
-                                                            MetrolistIcons.Outlined.OfflinePin
-                                                        } else {
-                                                            MetrolistIcons.Outlined.Download
-                                                        },
-                                                    title =
-                                                        stringResource(
-                                                            if (isDownloaded) Res.string.remove_download else Res.string.action_download,
-                                                        ),
-                                                    onClick = {
-                                                        val song = currentSong?.toSongItem()
-                                                        if (song != null) {
-                                                            if (isDownloaded) {
-                                                                coroutineScope.launch {
-                                                                    val removed = downloadManager.removeDownload(song)
-                                                                    Toast
-                                                                        .makeText(
-                                                                            context,
-                                                                            getString(
-                                                                                if (removed) {
-                                                                                    Res.string.removed_download
-                                                                                } else {
-                                                                                    Res.string.download_not_found
-                                                                                },
-                                                                            ),
-                                                                            Toast.LENGTH_SHORT,
-                                                                        ).show()
-                                                                    downloadRefreshKey++
-                                                                    onDismiss()
-                                                                }
-                                                            } else {
-                                                                requireDownloadNotifications {
-                                                                    coroutineScope.launch {
-                                                                        val ok = downloadManager.download(song)
-                                                                        Toast
-                                                                            .makeText(
-                                                                                context,
-                                                                                if (ok) {
-                                                                                    getString(
-                                                                                        Res.string.queued_song,
-                                                                                        song.title,
-                                                                                    )
-                                                                                } else {
-                                                                                    getString(Res.string.could_not_queue_download)
-                                                                                },
-                                                                                Toast.LENGTH_SHORT,
-                                                                            ).show()
-                                                                        if (ok) downloadRefreshKey++
-                                                                    }
-                                                                }
-                                                                onDismiss()
-                                                            }
-                                                        }
-                                                    },
-                                                ),
-                                            )
                                             dislikeMenuAction(
                                                 isDisliked,
                                                 onDismiss,
@@ -613,7 +487,6 @@ fun PlayerMenu(
                     }
                 }
             }
-        }
     }
 }
 
@@ -643,64 +516,3 @@ private fun PlaybackSpeedPage(
         TempoPitchControls(speed, pitch, onSpeedChange, onPitchChange, speedEnabled, varispeed, onDone = onBack)
     }
 }
-
-@Composable
-private fun VideoResolutionPage(
-    currentHeight: Int?,
-    availableHeights: List<Int>,
-    selectedQuality: MusicVideoQuality,
-    onSelect: (MusicVideoQuality) -> Unit,
-    onBack: () -> Unit,
-) {
-    val selectableQualities =
-        MusicVideoQuality.entries.filter { quality ->
-            val height = quality.targetHeight
-            height == null ||
-                (height in availableHeights && height == decodableVideoHeight(height)) ||
-                height == currentHeight
-        }
-    LazyColumn(
-        modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                TextButton(onClick = onBack, shapes = ButtonDefaults.shapes()) { Text(stringResource(Res.string.back)) }
-                Text(
-                    text = stringResource(Res.string.music_video_resolution),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-        item {
-            PlayerMenuActionGroup(
-                actions =
-                    selectableQualities.map { quality ->
-                        val isCurrent =
-                            quality == selectedQuality ||
-                                (quality.targetHeight != null && quality.targetHeight == currentHeight)
-                        PlayerMenuAction(
-                            icon = if (quality == selectedQuality) MetrolistIcons.Outlined.CheckCircle else MetrolistIcons.Filled.Movie,
-                            title = quality.displayName(),
-                            description = if (isCurrent) stringResource(Res.string.music_video_resolution_current) else null,
-                            onClick = { onSelect(quality) },
-                        )
-                    },
-            )
-        }
-    }
-}
-
-@Composable
-private fun MusicVideoQuality.displayName(): String =
-    when (this) {
-        MusicVideoQuality.AUTO -> stringResource(Res.string.music_video_quality_auto)
-        MusicVideoQuality.P2160 -> "4K (2160p)"
-        else -> stringResource(Res.string.music_video_quality_resolution, name.drop(1))
-    }
