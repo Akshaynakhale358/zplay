@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.AnnotatedString
 import com.metrolist.shared.db.entities.ArtistEntity
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.action_like
 import com.metrolist.shared.generated.resources.add_to_library
 import com.metrolist.shared.generated.resources.add_to_playlist
@@ -27,11 +26,8 @@ import com.metrolist.shared.generated.resources.artists
 import com.metrolist.shared.generated.resources.block_artist
 import com.metrolist.shared.generated.resources.cancel
 import com.metrolist.shared.generated.resources.collaborate
-import com.metrolist.shared.generated.resources.delete_downloaded_episodes
 import com.metrolist.shared.generated.resources.delete_playlist
 import com.metrolist.shared.generated.resources.details
-import com.metrolist.shared.generated.resources.download_desc
-import com.metrolist.shared.generated.resources.downloading_percent
 import com.metrolist.shared.generated.resources.edit
 import com.metrolist.shared.generated.resources.edit_artist
 import com.metrolist.shared.generated.resources.edit_playlist
@@ -44,14 +40,11 @@ import com.metrolist.shared.generated.resources.hide_from_library_local
 import com.metrolist.shared.generated.resources.monthly_audience_short
 import com.metrolist.shared.generated.resources.move_down
 import com.metrolist.shared.generated.resources.move_up
-import com.metrolist.shared.generated.resources.percent_symbol
 import com.metrolist.shared.generated.resources.pin_to_speed_dial
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.play_next
 import com.metrolist.shared.generated.resources.play_oldest_first
 import com.metrolist.shared.generated.resources.remove
-import com.metrolist.shared.generated.resources.remove_all_downloads
-import com.metrolist.shared.generated.resources.remove_download
 import com.metrolist.shared.generated.resources.remove_from_library
 import com.metrolist.shared.generated.resources.remove_from_playlist
 import com.metrolist.shared.generated.resources.remove_from_saved_podcasts
@@ -101,12 +94,6 @@ import com.metrolist.shared.ui.utils.verticalScrollWithDrag
 import com.metrolist.shared.utils.monthlyAudienceText
 import com.metrolist.shared.utils.parseAudienceCount
 import org.jetbrains.compose.resources.stringResource
-
-enum class MediaDownloadState {
-    NOT_DOWNLOADED,
-    DOWNLOADING,
-    DOWNLOADED,
-}
 
 data class MediaMenuModel(
     val title: String,
@@ -189,8 +176,6 @@ fun songMediaMenuModel(
     isDisliked: Boolean = false,
     isGuest: Boolean = false,
     isPinned: Boolean = false,
-    downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
-    downloadProgress: Int = 0,
     onPlay: (() -> Unit)? = null,
     onLike: (() -> Unit)? = null,
     onDislike: (() -> Unit)? = null,
@@ -203,7 +188,6 @@ fun songMediaMenuModel(
     onAddToQueue: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     pinMoves: SpeedDialPinMoves = SpeedDialPinMoves(),
-    onDownload: (() -> Unit)? = null,
     onBlockArtist: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     onMoveUp: (() -> Unit)? = null,
@@ -242,11 +226,6 @@ fun songMediaMenuModel(
     val editDesc = stringResource(Res.string.edit_song_description)
     val navigation = songMenuNavigation(song)
     val artistAction = artistNavigationMenuAction(navigation.artists, onGoToArtist, onDismiss)
-    val download =
-        downloadAction(downloadState, downloadProgress, false, onDismiss, onDownload)?.let {
-            it.copy(enabled = it.enabled && (!song.isUnavailable || downloadState == MediaDownloadState.DOWNLOADED))
-        }
-
     val headerActions =
         listOfNotNull(
             onLike?.let {
@@ -320,14 +299,12 @@ fun songMediaMenuModel(
                     ),
             library =
                 listOfNotNull(
-                    download.takeIf { isPlayerMenu },
                     pinAction(isPinned, onDismiss, onTogglePin),
                     *pinMoveActions(onDismiss, pinMoves),
                     libraryAction,
                     hideAction(onDismiss, onHideFromLibrary),
                     dislikeMenuAction(isDisliked, onDismiss, onDislike),
                     blockArtistMenuAction(onDismiss, onBlockArtist),
-                    download.takeUnless { isPlayerMenu },
                     deleteUploadAction,
                     onEdit?.let {
                         PlayerMenuAction(
@@ -402,8 +379,6 @@ fun albumMediaMenuModel(
     isFavorite: Boolean = false,
     onFavorite: (() -> Unit)? = null,
     isPinned: Boolean = false,
-    downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
-    downloadProgress: Int = 0,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
@@ -412,7 +387,6 @@ fun albumMediaMenuModel(
     onAddToPlaylist: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     pinMoves: SpeedDialPinMoves = SpeedDialPinMoves(),
-    onDownload: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     onExport: (() -> Unit)? = null,
     onGoToArtist: ((String) -> Unit)? = null,
@@ -439,8 +413,6 @@ fun albumMediaMenuModel(
         thumbnail = album.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,
-        downloadState = downloadState,
-        downloadProgress = downloadProgress,
         onPlay = onPlay,
         onShuffle = onShuffle,
         onShare = onShare,
@@ -448,9 +420,7 @@ fun albumMediaMenuModel(
         onAddToQueue = onAddToQueue,
         onTogglePin = onTogglePin,
         pinMoves = pinMoves,
-        onDownload = onDownload,
         onHideFromLibrary = onHideFromLibrary,
-        downloadIsPodcast = false,
         extraLibraryAction = collectionLibraryAction(isFavorite, onFavorite, onDismiss),
         trailingGroups =
             listOf(
@@ -572,8 +542,6 @@ fun playlistMediaMenuModel(
     fallbackIcon: ImageVector? = null,
     isPinned: Boolean = false,
     showPinAction: Boolean = true,
-    downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
-    downloadProgress: Int = 0,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
@@ -581,7 +549,6 @@ fun playlistMediaMenuModel(
     onAddToQueue: (() -> Unit)? = null,
     onTogglePin: (() -> Unit)? = null,
     pinMoves: SpeedDialPinMoves = SpeedDialPinMoves(),
-    onDownload: (() -> Unit)? = null,
     onHideFromLibrary: (() -> Unit)? = null,
     hideFromLibraryLabel: String? = null,
     onExport: (() -> Unit)? = null,
@@ -606,8 +573,6 @@ fun playlistMediaMenuModel(
         fallbackIcon = fallbackIcon,
         onDismiss = onDismiss,
         isPinned = isPinned,
-        downloadState = downloadState,
-        downloadProgress = downloadProgress,
         onPlay = onPlay,
         onShuffle = onShuffle,
         onShare = onShare,
@@ -615,12 +580,8 @@ fun playlistMediaMenuModel(
         onAddToQueue = onAddToQueue,
         onTogglePin = onTogglePin.takeIf { showPinAction },
         pinMoves = if (showPinAction) pinMoves else SpeedDialPinMoves(),
-        onDownload = onDownload,
         onHideFromLibrary = onHideFromLibrary,
         hideFromLibraryLabel = hideFromLibraryLabel ?: stringResource(Res.string.hide_from_library_local),
-        removeDownloadLabel =
-            if (playlist.id == "auto:downloaded") stringResource(Res.string.remove_all_downloads) else null,
-        downloadIsPodcast = false,
         extraLibraryAction = collectionLibraryAction(isFavorite, onFavorite, onDismiss),
         trailingGroups =
             listOf(
@@ -666,8 +627,6 @@ fun podcastMediaMenuModel(
     onDismiss: () -> Unit,
     isPinned: Boolean = false,
     isSaved: Boolean? = null,
-    downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
-    downloadProgress: Int = 0,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onPlayOldestFirst: (() -> Unit)? = null,
@@ -677,7 +636,6 @@ fun podcastMediaMenuModel(
     onTogglePin: (() -> Unit)? = null,
     pinMoves: SpeedDialPinMoves = SpeedDialPinMoves(),
     onToggleSaved: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
     onRemoveFromLibrary: (() -> Unit)? = null,
     additionalActions: List<PlayerMenuAction> = emptyList(),
 ): MediaMenuModel {
@@ -691,8 +649,6 @@ fun podcastMediaMenuModel(
         thumbnail = podcast.thumbnail,
         onDismiss = onDismiss,
         isPinned = isPinned,
-        downloadState = downloadState,
-        downloadProgress = downloadProgress,
         onPlay = onPlay,
         onShuffle = onShuffle,
         onShare = onShare,
@@ -700,9 +656,7 @@ fun podcastMediaMenuModel(
         onAddToQueue = onAddToQueue,
         onTogglePin = onTogglePin,
         pinMoves = pinMoves,
-        onDownload = onDownload,
         onHideFromLibrary = onRemoveFromLibrary,
-        downloadIsPodcast = true,
         extraPrimaryAction = onPlayOldestFirst?.let { action(MetrolistIcons.Outlined.History, playOldestFirstLabel, onDismiss, it) },
         extraLibraryAction =
             onToggleSaved?.let {
@@ -730,8 +684,6 @@ private fun collectionMediaMenuModel(
     subtitleLinks: AnnotatedString? = null,
     onDismiss: () -> Unit,
     isPinned: Boolean,
-    downloadState: MediaDownloadState,
-    downloadProgress: Int,
     onPlay: (() -> Unit)?,
     onShuffle: (() -> Unit)?,
     onShare: (() -> Unit)?,
@@ -739,11 +691,8 @@ private fun collectionMediaMenuModel(
     onAddToQueue: (() -> Unit)?,
     onTogglePin: (() -> Unit)?,
     pinMoves: SpeedDialPinMoves,
-    onDownload: (() -> Unit)?,
     onHideFromLibrary: (() -> Unit)?,
     hideFromLibraryLabel: String? = null,
-    downloadIsPodcast: Boolean,
-    removeDownloadLabel: String? = null,
     extraPrimaryAction: PlayerMenuAction? = null,
     extraLibraryAction: PlayerMenuAction? = null,
     trailingGroups: List<List<PlayerMenuAction>>,
@@ -784,7 +733,6 @@ private fun collectionMediaMenuModel(
                     *pinMoveActions(onDismiss, pinMoves),
                     extraLibraryAction,
                     hideAction(onDismiss, onHideFromLibrary, hideFromLibraryLabel),
-                    downloadAction(downloadState, downloadProgress, downloadIsPodcast, onDismiss, onDownload, removeDownloadLabel),
                 ),
             ) + trailingGroups,
     )
@@ -885,59 +833,6 @@ private fun hideAction(
     val hideLabel = stringResource(Res.string.hide_from_library)
     return onHide?.let {
         action(MetrolistIcons.Filled.VisibilityOff, label ?: hideLabel, onDismiss, it)
-    }
-}
-
-@Composable
-internal fun downloadAction(
-    state: MediaDownloadState,
-    progress: Int,
-    isPodcast: Boolean,
-    onDismiss: () -> Unit,
-    onDownload: (() -> Unit)?,
-    removeDownloadLabel: String? = null,
-): PlayerMenuAction? {
-    val downloadActionLabel = stringResource(Res.string.action_download)
-    val downloadDescLabel = stringResource(Res.string.download_desc)
-    val downloadingPercentLabel =
-        stringResource(
-            Res.string.downloading_percent,
-            progress.coerceIn(0, 100),
-            stringResource(Res.string.percent_symbol),
-        )
-    val removeLabel = removeDownloadLabel ?: stringResource(Res.string.remove_download)
-    val deleteEpisodesLabel = stringResource(Res.string.delete_downloaded_episodes)
-
-    return onDownload?.let {
-        when (state) {
-            MediaDownloadState.NOT_DOWNLOADED -> {
-                action(
-                    MetrolistIcons.Outlined.Download,
-                    downloadActionLabel,
-                    onDismiss,
-                    it,
-                    downloadDescLabel,
-                )
-            }
-
-            MediaDownloadState.DOWNLOADING -> {
-                PlayerMenuAction(
-                    MetrolistIcons.Outlined.Download,
-                    downloadingPercentLabel,
-                    enabled = false,
-                ) {}
-            }
-
-            MediaDownloadState.DOWNLOADED -> {
-                action(
-                    MetrolistIcons.Outlined.OfflinePin,
-                    removeLabel,
-                    onDismiss,
-                    it,
-                    if (isPodcast) deleteEpisodesLabel else null,
-                )
-            }
-        }
     }
 }
 
