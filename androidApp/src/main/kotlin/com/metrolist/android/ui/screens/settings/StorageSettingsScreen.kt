@@ -158,7 +158,6 @@ fun StorageSettingsScreen(
     var showCacheDirectory by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
     val audioCacheManager: AudioCacheManager = koinInject()
-    val songDownloadManager: SongDownloadManager = koinInject()
     val musicVideoResolver: MusicVideoResolver = koinInject()
     val animatedArtworkService: AnimatedArtworkService = koinInject()
     val directCanvasProvider: DirectCanvasProvider = koinInject()
@@ -169,7 +168,6 @@ fun StorageSettingsScreen(
 
     var clearSongCacheDialog by remember { mutableStateOf(false) }
     var clearImageCacheDialog by remember { mutableStateOf(false) }
-    var clearDownloadsDialog by remember { mutableStateOf(false) }
     var clearAnimatedCoverCacheDialog by remember { mutableStateOf(false) }
     var clearMusicVideoCacheDialog by remember { mutableStateOf(false) }
     var showCacheWarningDialog by remember { mutableStateOf(false) }
@@ -449,24 +447,6 @@ fun StorageSettingsScreen(
             },
         )
     }
-    PopupVisibility(visible = clearDownloadsDialog) {
-        StorageConfirmationDialog(
-            title = stringResource(Res.string.clear_all_downloads),
-            message = stringResource(Res.string.clear_all_downloads_dialog),
-            onDismiss = { clearDownloadsDialog = false },
-            onConfirm = {
-                clearDownloadsDialog = false
-                launchStorageOperation {
-                    storageOperationFailed =
-                        !withContext(Dispatchers.IO) {
-                            songDownloadManager.clearDownloads()
-                        }
-                    refreshStorageSizes()
-                }
-            },
-        )
-    }
-
     PopupVisibility(visible = clearAnimatedCoverCacheDialog) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.clear_animated_artwork_cache),
@@ -658,15 +638,6 @@ fun StorageSettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 CacheInfoCard(
-                    icon = MetrolistIcons.Outlined.Download,
-                    label = stringResource(Res.string.downloads),
-                    sizeText = downloadSizeText,
-                    progress = downloadProgress,
-                    isFirst = true,
-                    onClick = { clearDownloadsDialog = true },
-                    onClickLabel = stringResource(Res.string.clear_all_downloads),
-                )
-                CacheInfoCard(
                     icon = MetrolistIcons.Outlined.MusicNote,
                     label = stringResource(Res.string.song_cache),
                     sizeText = songCacheSizeText,
@@ -691,134 +662,6 @@ fun StorageSettingsScreen(
                     onClick = { clearAnimatedCoverCacheDialog = true },
                     onClickLabel = stringResource(Res.string.clear_animated_artwork_cache),
                 )
-            }
-
-            SettingsSubScreenGroup(
-                title = stringResource(Res.string.downloads),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.downloaded_songs),
-                                description =
-                                    settingsPageSubtitle(
-                                        stringResource(Res.string.library_offline_songs),
-                                        "$downloadSizeText/${stringResource(Res.string.unlimited)}",
-                                    ),
-                                onClick = onNavigateToDownloads,
-                            ),
-                        isFirst = true,
-                        isLast = false,
-                    )
-                    SettingsSubScreenItemRow(
-                        item =
-                            SettingsSubScreenItem(
-                                title = stringResource(Res.string.import_opus_downloads),
-                                description = importResult ?: stringResource(Res.string.import_opus_downloads_desc),
-                                onClick = {
-                                    if (activeStorageOperations == 0 && !migrationInProgress) {
-                                        importPicker.launchSafely(context, arrayOf("*/*"))
-                                    }
-                                },
-                            ),
-                        isFirst = false,
-                        isLast = false,
-                    )
-                    val isCustomLocation = downloadLocation == AudioCacheManager.LOCATION_CUSTOM
-                    SettingsSubScreenItemRow(
-                        item =
-                            listChooserSettingsItem(
-                                title = stringResource(Res.string.download_location),
-                                description =
-                                    when (downloadLocation) {
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
-                                            audioCacheManager.downloadDirectoryLabel(
-                                                stringResource(Res.string.song_cache_location_internal),
-                                            )
-                                        }
-
-                                        AudioCacheManager.LOCATION_CUSTOM -> {
-                                            val customPath = Settings.shared.customDownloadPath
-                                            if (customPath.isNotBlank()) {
-                                                AudioCacheManager.formatDocumentTreeUriLabel(
-                                                    customPath,
-                                                    stringResource(Res.string.song_cache_location_internal),
-                                                )
-                                            } else {
-                                                stringResource(Res.string.song_cache_location_custom_desc)
-                                            }
-                                        }
-
-                                        else -> {
-                                            stringResource(Res.string.song_cache_location_internal_desc)
-                                        }
-                                    },
-                                options =
-                                    listOf(
-                                        AudioCacheManager.LOCATION_INTERNAL,
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA,
-                                        AudioCacheManager.LOCATION_CUSTOM,
-                                    ),
-                                selectedOption = downloadLocation,
-                                optionToString = {
-                                    when (it) {
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
-                                            stringResource(
-                                                Res.string.song_cache_location_shared_media,
-                                            )
-                                        }
-
-                                        AudioCacheManager.LOCATION_CUSTOM -> {
-                                            stringResource(Res.string.song_cache_location_custom)
-                                        }
-
-                                        else -> {
-                                            stringResource(Res.string.song_cache_location_internal)
-                                        }
-                                    }
-                                },
-                                onOptionSelected = { location ->
-                                    when (location) {
-                                        AudioCacheManager.LOCATION_CUSTOM -> {
-                                            customFolderPickerLauncher.launchSafely(context, null)
-                                        }
-
-                                        AudioCacheManager.LOCATION_SHARED_MEDIA -> {
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q ||
-                                                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                                                PackageManager.PERMISSION_GRANTED
-                                            ) {
-                                                selectDownloadLocation(location)
-                                            } else {
-                                                legacyStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                                            }
-                                        }
-
-                                        else -> {
-                                            selectDownloadLocation(location)
-                                        }
-                                    }
-                                },
-                            ),
-                        isFirst = false,
-                        isLast = !isCustomLocation,
-                    )
-                    if (isCustomLocation) {
-                        SettingsSubScreenItemRow(
-                            item =
-                                SettingsSubScreenItem(
-                                    title = stringResource(Res.string.change_folder),
-                                    description = stringResource(Res.string.settings_download_folder_summary),
-                                    onClick = { customFolderPickerLauncher.launchSafely(context, null) },
-                                ),
-                            isFirst = false,
-                            isLast = true,
-                        )
-                    }
-                }
             }
 
             SettingsSubScreenGroup(
