@@ -2521,7 +2521,6 @@ class MusicService :
 
         fun isCurrentRequest(
             queueSongId: String = request.song.id,
-            _unusedVideoFlag: Boolean? = null,
         ): Boolean =
             if (stagedShouldCommit == null) {
                 isCurrentQueueRequest(sessionId, request, queueSongId, null)
