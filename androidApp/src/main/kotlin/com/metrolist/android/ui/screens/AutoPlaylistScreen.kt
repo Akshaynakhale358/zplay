@@ -417,10 +417,7 @@ fun AutoPlaylistScreen(
             }
         }
     val displayedSongs =
-        if (currentType == "downloaded" &&
-        ) {
-            emptyList()
-        } else if (isLikedCollection && likedReorderMode && collectionQuery.isBlank()) {
+        if (isLikedCollection && likedReorderMode && collectionQuery.isBlank()) {
             songs
         } else if (currentType == "cached" && collectionSort == CollectionSort.MANUAL && collectionQuery.isBlank()) {
             pendingCachedSongs ?: cachedManualSongs
@@ -1186,15 +1183,7 @@ fun AutoPlaylistScreen(
             onDismissRequest = { showClearConfirmation = false },
             title = {
                 Text(
-                    stringResource(
-                        if (currentType ==
-                            "downloaded"
-                        ) {
-                            Res.string.stored_remove_all_downloads_title
-                        } else {
-                            Res.string.stored_clear_cache_title
-                        },
-                    ),
+                    stringResource(Res.string.stored_clear_cache_title),
                 )
             },
             text = { Text(stringResource(Res.string.stored_remove_all_message)) },
@@ -1203,6 +1192,7 @@ fun AutoPlaylistScreen(
                     onClick = {
                         showClearConfirmation = false
                         scope.launch {
+                            val removed = audioCacheManager.clearCache()
                             if (!removed) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
                             selection.exit()
                         }
@@ -1235,10 +1225,7 @@ fun AutoPlaylistScreen(
                         scope.launch {
                             val failed =
                                 ids.filterNot { id ->
-                                        songs.firstOrNull { it.id == id }?.let { songDownloadManager.removeDownload(it) } == true
-                                    } else {
-                                        audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
-                                    }
+                                    audioCacheManager.removeCache(id, playerConnection?.playbackInstanceId() ?: 0L)
                                 }
                             if (failed.isNotEmpty()) Toast.makeText(context, getString(Res.string.error_unknown), Toast.LENGTH_LONG).show()
                             if (failed.isEmpty()) selection.exit() else selection.replaceWith(failed.toSet())
