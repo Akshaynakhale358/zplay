@@ -3051,8 +3051,8 @@ class MusicService :
                     isQueuePlaybackModeCurrent(
                         song = request.song,
                         requestedWantVideo = expectedWantVideo,
-                        currentVideoViewerVisible = Settings.shared.videoViewerVisible,
-                        videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
+                        currentVideoViewerVisible = false,
+                        videoPlaybackEnabled = false,
                     )
             )
 
