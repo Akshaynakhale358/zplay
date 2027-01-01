@@ -57,12 +57,9 @@ import androidx.compose.ui.unit.dp
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.SwipeGestureHandler
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.AlbumMenu
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.utils.downloadAllWithToast
 import com.metrolist.android.utils.shareText
 import com.metrolist.android.viewmodels.AlbumViewModel
 import com.metrolist.shared.api.playlistPageForPlayback
@@ -78,15 +75,12 @@ import com.metrolist.shared.generated.resources.more_options
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.playlistOccurrenceKey
-import com.metrolist.shared.model.withDownloadsPlayable
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.state.observeDownloadedSongIds
 import com.metrolist.shared.ui.components.CollectionLoadingPlaceholder
 import com.metrolist.shared.ui.components.CollectionPreviews
 import com.metrolist.shared.ui.components.CollectionSongsLoadingPlaceholder
 import com.metrolist.shared.ui.components.ContainedLoadingIndicator
-import com.metrolist.shared.ui.components.LocalDownloadedSongIds
 import com.metrolist.shared.ui.components.PopupContent
 import com.metrolist.shared.ui.components.PopupVisibility
 import com.metrolist.shared.ui.components.SongSelectionControls
@@ -127,10 +121,7 @@ fun AlbumScreen(
 ) {
     val playerConnection = LocalPlayerConnection.current
     val context = LocalContext.current
-    val coroutineScope = rememberCoroutineScope()
-    val downloadManager: SongDownloadManager = koinInject()
     val database: MusicDatabase = koinInject()
-    val requireDownloadNotifications = rememberDownloadPermissionGate()
 
     val albumPage by viewModel.shared.albumPage
     val albumInfo = albumPage?.album
@@ -152,11 +143,7 @@ fun AlbumScreen(
         }
     }
 
-    val downloadedSongIds = LocalDownloadedSongIds.current
-    val resolvedSongs =
-        remember(albumPage, downloadedSongIds) {
-            albumPage?.songs.orEmpty().withDownloadsPlayable(downloadedSongIds)
-        }
+    val resolvedSongs = remember(albumPage) { albumPage?.songs.orEmpty() }
     val (songs, occurrenceKeys) =
         remember(resolvedSongs) {
             val counts = HashMap<String, Int>()
@@ -197,11 +184,6 @@ fun AlbumScreen(
         )
     }
 
-    fun downloadSongs(targetSongs: List<SongItem>) {
-        requireDownloadNotifications {
-            coroutineScope.launch { downloadManager.downloadAllWithToast(context, targetSongs) }
-        }
-    }
 
     fun withAllSongs(action: (List<SongItem>) -> Unit) {
         coroutineScope.launch {
@@ -251,7 +233,6 @@ fun AlbumScreen(
             onSelectAll = { selection.toggleAll(allIds) },
             onPlayNext = { playerConnection?.addToQueue(selectedSongs, playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(selectedSongs) },
-            onDownload = { downloadSongs(selectedSongs) },
             onAddToPlaylist = { addToPlaylist(selectedSongs) },
         )
     }
@@ -424,7 +405,6 @@ fun AlbumScreen(
                             onTrackMenuClick = { selectedMenuSong = it },
                             currentSongId = currentSong?.id,
                             isPlaying = isPlaying,
-                            downloadedSongIds = downloadedSongIds,
                             description = albumPage?.description,
                             otherVersions = albumPage?.otherVersions.orEmpty(),
                             onAlbumClick = onAlbumClick,
@@ -476,13 +456,12 @@ fun AlbumScreen(
                     playerConnection?.shuffleQueue(songs, album.title, finite = true, playlistPage = albumPage?.playlistPage)
                     showMenu = false
                 },
-                onDownload = { withAllSongs(::downloadSongs) },
                 onPlayNext = {
                     withAllSongs { all ->
-                        playerConnection?.addDownloadedAlbumToQueue(all, downloadedSongIds, playNext = true)
+                        playerConnection?.addToQueue(all, playNext = true)
                     }
                 },
-                onAddToQueue = { withAllSongs { all -> playerConnection?.addDownloadedAlbumToQueue(all, downloadedSongIds) } },
+                onAddToQueue = { withAllSongs { all -> playerConnection?.addToQueue(all) } },
                 onShare = {
                     context.shareText(ShareUrls.album(album.id))
                 },
@@ -500,7 +479,6 @@ fun AlbumScreen(
             onPlayNext = { playerConnection?.addToQueue(song, playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(song) },
             onLike = { SongLikeState.toggleLike(song) },
-            onDownload = { downloadSongs(listOf(song)) },
             onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
             onGoToArtist = onArtistClick,
         )

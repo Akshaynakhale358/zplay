@@ -73,15 +73,12 @@ import coil3.request.ImageRequest
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.component.SwipeGestureHandler
 import com.metrolist.android.ui.component.TransitionEditorSheet
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.CollectionExportDialog
 import com.metrolist.android.ui.menu.PlaylistMenu
 import com.metrolist.android.ui.menu.SongMenu
-import com.metrolist.android.ui.utils.downloadAllWithToast
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.readPlaylistCover
 import com.metrolist.android.utils.shareText
@@ -213,7 +210,6 @@ fun PlaylistScreen(
     val hasCompleteStoredSnapshot by viewModel.hasCompleteStoredSnapshot
     val playlistTrackCount by viewModel.playlistTrackCount
     val suggestions by viewModel.suggestions
-    val downloadedSongIds by viewModel.downloadedSongIds
     val isFavorite by viewModel.isFavorite
     val isLoading by viewModel.isLoading
     val page by viewModel.page
@@ -230,9 +226,7 @@ fun PlaylistScreen(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val downloadManager: SongDownloadManager = koinInject()
     val imageLoader: ImageLoader = koinInject()
-    val requireDownloadNotifications = rememberDownloadPermissionGate()
     val currentSong by playerConnection?.currentSong?.collectAsState(initial = null)
         ?: remember { mutableStateOf(null) }
     val isPlaying by playerConnection?.isPlaying?.collectAsState(initial = false)
@@ -665,10 +659,6 @@ fun PlaylistScreen(
         }
     val suggestionsTitle = stringResource(Res.string.suggestions)
 
-    LaunchedEffect(playlistId, songs) {
-        downloadManager.downloadMissing(songs, playlistId)
-    }
-
     val artworkLookahead = PLAYLIST_ARTWORK_PREFETCH_COUNT
     val currentPresentation by rememberUpdatedState(presentation)
     LaunchedEffect(playlistId, imageLoader, context, artworkLookahead) {
@@ -714,14 +704,6 @@ fun PlaylistScreen(
         viewModel.consumeOperationMessage()
     }
 
-    fun downloadSongs(
-        targetSongs: List<SongItem>,
-        trackedPlaylistId: String? = null,
-    ) {
-        requireDownloadNotifications {
-            coroutineScope.launch { downloadManager.downloadAllWithToast(context, targetSongs, trackedPlaylistId) }
-        }
-    }
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val isTopBarCollapsed by remember(scrollBehavior) { derivedStateOf { scrollBehavior.state.overlappedFraction > 0.5f } }
@@ -739,7 +721,6 @@ fun PlaylistScreen(
             onSelectAll = { selection.toggleAll(displayedKeys) },
             onPlayNext = { playerConnection?.addToQueue(selectedSongs.fromPlaylist(queuePlaylist), playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(selectedSongs.fromPlaylist(queuePlaylist)) },
-            onDownload = { downloadSongs(selectedSongs) },
             onAddToPlaylist = { addToPlaylist(selectedSongs) },
             onRemove =
                 if (isEditablePlaylist) {
@@ -967,7 +948,7 @@ fun PlaylistScreen(
                         if (!isLocalPlaylist && !isEditablePlaylist &&
                             playlistInfo?.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED", "LM")
                         ) {
-                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
+                            { viewModel.toggleFavorite() }
                         } else {
                             null
                         },
@@ -1112,7 +1093,7 @@ fun PlaylistScreen(
                         if (!isLocalPlaylist && !isEditablePlaylist &&
                             playlist.id !in setOf("liked", "downloaded", "LP_LIKED", "LP_DOWNLOADED", "LM")
                         ) {
-                            { viewModel.toggleFavorite { downloadManager.downloadAll(it) } }
+                            { viewModel.toggleFavorite() }
                         } else {
                             null
                         },
@@ -1125,19 +1106,7 @@ fun PlaylistScreen(
                         shuffleAll()
                         showMenu = false
                     },
-                    onDownload = {
-                        viewModel.withAllSongs {
-                            downloadSongs(
-                                it
-                                    .sortedForPlaylist(
-                                        sortType,
-                                        sortDirection,
-                                        playbackValues = SongMetadataState.playbackValuesSnapshot(sortType),
-                                    ).filterForPlaylistSearch(searchQuery),
-                                trackedPlaylistId = playlist.id,
-                            )
-                        }
-                    },
+
                     onShare = {
                         context.shareText(ShareUrls.playlist(playlist.id), sharePlaylistText)
                     },
@@ -1388,7 +1357,6 @@ fun PlaylistScreen(
                 onPlayNext = { playerConnection?.addToQueue(song.fromPlaylist(queuePlaylist), playNext = true) },
                 onAddToQueue = { playerConnection?.addToQueue(song.fromPlaylist(queuePlaylist)) },
                 onLike = { SongLikeState.toggleLike(song) },
-                onDownload = { downloadSongs(listOf(song)) },
                 onGoToAlbum = song.album?.id?.let { albumId -> { onAlbumClick(albumId) } },
                 onGoToArtist = onArtistClick,
                 onRemove = if (isEditablePlaylist) ({ viewModel.removeSong(song) }) else null,

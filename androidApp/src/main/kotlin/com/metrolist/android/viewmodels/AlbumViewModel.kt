@@ -2,31 +2,22 @@ package com.metrolist.android.viewmodels
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.shared.api.YouTubeRepository
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.AlbumLikeToggleAlreadyInProgressException
 import com.metrolist.shared.state.GlobalYouTubeRepository
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import timber.log.Timber
 import com.metrolist.shared.viewmodels.AlbumViewModel as SharedAlbumViewModel
 
 class AlbumViewModel(
     val albumId: String? = null,
     private val database: MusicDatabase,
-    private val downloadManager: SongDownloadManager,
-    private val applicationScope: CoroutineScope,
     repository: YouTubeRepository = GlobalYouTubeRepository.instance,
 ) : ViewModel() {
     val shared = SharedAlbumViewModel(albumId, viewModelScope, repository)
@@ -59,25 +50,7 @@ class AlbumViewModel(
             result
                 .onSuccess { liked ->
                     if (shared.selectedAlbumId.value == album.id) _isFavorite.value = liked
-                    if (shouldAutoDownloadLikedAlbum(liked, Settings.shared.autoDownloadSavedCollections, songs.size, cursor != null)) {
-                        applicationScope.launch(Dispatchers.IO) {
-                            try {
-                                val allSongs =
-                                    songsForLikedAlbumDownload(songs, cursor != null) {
-                                        GlobalYouTubeRepository.instance
-                                            .completePlaylistPage(
-                                                checkNotNull(cursor),
-                                                applyContentFilters = false,
-                                            ).songs
-                                    }
-                                if (allSongs.isNotEmpty()) downloadManager.downloadAll(allSongs)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Timber.w("Unable to load album for automatic download type=%s", e::class.simpleName)
-                            }
-                        }
-                    }
+
                 }.onFailure {
                     if (it !is AlbumLikeToggleAlreadyInProgressException) _favoriteFailed.value = true
                 }
@@ -103,15 +76,3 @@ class AlbumViewModel(
     }
 }
 
-internal fun shouldAutoDownloadLikedAlbum(
-    isLiked: Boolean,
-    autoDownloadOnLike: Boolean,
-    songCount: Int,
-    hasMoreSongs: Boolean,
-): Boolean = isLiked && autoDownloadOnLike && (songCount > 0 || hasMoreSongs)
-
-internal suspend fun songsForLikedAlbumDownload(
-    visibleSongs: List<SongItem>,
-    hasMoreSongs: Boolean,
-    loadComplete: suspend () -> List<SongItem>,
-): List<SongItem> = BlockedContent.filterPlayableSongs(if (hasMoreSongs) loadComplete() else visibleSongs)
