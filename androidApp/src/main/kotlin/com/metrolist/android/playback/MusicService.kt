@@ -2521,21 +2521,12 @@ class MusicService :
 
         fun isCurrentRequest(
             queueSongId: String = request.song.id,
-            expectedWantVideo: Boolean? = null,
+            _unusedVideoFlag: Boolean? = null,
         ): Boolean =
             if (stagedShouldCommit == null) {
-                isCurrentQueueRequest(sessionId, request, queueSongId, expectedWantVideo)
+                isCurrentQueueRequest(sessionId, request, queueSongId, null)
             } else {
-                stagedShouldCommit() &&
-                    (
-                        expectedWantVideo == null ||
-                            isQueuePlaybackModeCurrent(
-                                song = request.song,
-                                requestedWantVideo = expectedWantVideo,
-                                currentVideoViewerVisible = false,
-                                videoPlaybackEnabled = false,
-                            )
-                    )
+                stagedShouldCommit()
             }
         if (request.song.isPodcast) finalPodcastWrite?.join()
         podcastProgress.flush()?.join()
@@ -2630,7 +2621,6 @@ class MusicService :
                 return false
             }
         }
-        val wantVideo = false
         PlaybackEventLog.info(
             PlaybackEventKind.QUEUE,
             "Android queue playback requested.",
@@ -2646,7 +2636,7 @@ class MusicService :
         var playbackSong = request.song
         var playbackPosition = targetPosition
 
-        fun canCommitSelection(): Boolean = isCurrentRequest(expectedWantVideo = wantVideo)
+        fun canCommitSelection(): Boolean = isCurrentRequest()
         var errorReason: String? = null
         var playbackFailure: Throwable? = null
         var urlRecoveryBudget: PlaybackRecoveryBudget? = null
@@ -2655,12 +2645,12 @@ class MusicService :
             playbackSong = sourceSong
             playbackPosition = targetPosition
             val cachedAudio = audioCacheManager.getCachedPlaybackResource(sourceSong)
-            if (!isCurrentRequest(expectedWantVideo = wantVideo)) return false
-            var hints = playbackSong.toAndroidContentHints(wantVideo = wantVideo)
+            if (!isCurrentRequest()) return false
+            var hints = playbackSong.toAndroidContentHints(wantVideo = false)
             var resolveBudget = PlaybackRecoveryBudget.starting(SystemClock.elapsedRealtime())
             val resolveTimeoutMessage = getString(Res.string.playback_unable_to_play_queued_track)
 
-            suspend fun resolveWithinBudget(video: Boolean = wantVideo): PlaybackFetchResult =
+            suspend fun resolveWithinBudget(): PlaybackFetchResult =
                 withQueuePlaybackResolveDeadline(resolveBudget.deadlineAtMs, SystemClock::elapsedRealtime) {
                     fetchPlaybackResource(playbackSong)
                 } ?: PlaybackFetchResult(
@@ -2670,16 +2660,6 @@ class MusicService :
             var result =
                 cachedAudio?.let { PlaybackFetchResult(resource = it) }
                     ?: resolveWithinBudget()
-            if (result.resource == null && result.failure != null && wantVideo) {
-                try {
-                    cachedAudioResource(wantVideo = true, videoResolutionFailed = true) {
-                        audioCacheManager.getCachedPlaybackResource(playbackSong)
-                    }?.let { result = PlaybackFetchResult(resource = it) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                }
-            }
             while (
                 result.resource == null &&
                 result.failure != null &&
@@ -2746,7 +2726,7 @@ class MusicService :
                     playbackSong = fallback.song
                     playbackPosition = fallback.positionMs
                     hints = playbackSong.toAndroidContentHints(wantVideo = false)
-                    result = fallback.cachedAudio?.let { PlaybackFetchResult(resource = it) } ?: resolveWithinBudget(video = false)
+                    result = fallback.cachedAudio?.let { PlaybackFetchResult(resource = it) } ?: resolveWithinBudget()
                 }
             }
             errorReason = result.errorReason
@@ -2919,7 +2899,7 @@ class MusicService :
         }
         val started = withQueueLoading(isPlaybackLoading = true) { startOnce() || startWhenReachable() }
 
-        if (!isCurrentRequest(playbackSong.id, expectedWantVideo = wantVideo)) return false
+        if (!isCurrentRequest(playbackSong.id)) return false
         if (!started) {
             if (stagedShouldCommit != null) return false
             if (!PlaybackNetworkStateStore.current.connected) {
@@ -2944,7 +2924,6 @@ class MusicService :
                 videoId = playbackSong.id,
                 details =
                     mapOf(
-                        "requestedVideo" to wantVideo.toString(),
                         "playbackPositionMs" to playbackPosition.toString(),
                     ),
                 error = playbackFailure,
