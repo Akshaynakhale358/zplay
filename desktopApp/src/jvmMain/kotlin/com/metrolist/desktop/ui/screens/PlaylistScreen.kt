@@ -53,8 +53,6 @@ import com.metrolist.desktop.state.content.LibraryState
 import com.metrolist.desktop.state.content.PlaylistAlbumState
 import com.metrolist.desktop.state.playback.MixingAnalysis
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.storage.DownloadManager
-import com.metrolist.desktop.storage.DownloadState
 import com.metrolist.desktop.ui.components.AddSongDialog
 import com.metrolist.desktop.ui.components.PlaylistContextMenu
 import com.metrolist.desktop.ui.components.SongContextMenu
@@ -535,7 +533,6 @@ fun PlaylistScreen(
                 )
             },
             isLoading = PlaylistAlbumState.isPlaylistLoading && PlaylistAlbumState.playlistHasMore,
-            downloadedSongIds = LibraryState.downloadStates.filterValues { it == DownloadState.DOWNLOADED }.keys,
             playlist = playlistInfo,
             songs = displayedSongs,
             artworkSongs = songs,
@@ -707,7 +704,6 @@ fun PlaylistScreen(
                     onSelectAll = { selection.toggleAll(displayedKeys) },
                     onPlayNext = { PlayerState.playNext(selectedSongs.fromPlaylist(queuePlaylist)) },
                     onAddToQueue = { PlayerState.addToQueue(selectedSongs.fromPlaylist(queuePlaylist)) },
-                    onDownload = { DownloadManager.downloadAll(selectedSongs) },
                     onAddToPlaylist = { PlayerState.showAddToPlaylistSongs = selectedSongs },
                     onRemove =
                         if (isEditable) {
