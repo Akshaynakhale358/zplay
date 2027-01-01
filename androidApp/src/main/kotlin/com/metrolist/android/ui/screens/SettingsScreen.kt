@@ -128,7 +128,6 @@ import com.metrolist.shared.settings.Settings as SharedPreferences
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToDownloads: () -> Unit,
     onNavigateToArtist: (String) -> Unit = {},
     initialPage: SettingsPageId? = null,
 ) {
@@ -538,7 +537,7 @@ fun SettingsScreen(
                                 }
 
                                 SettingsPageId.STORAGE -> {
-                                    StorageSettingsScreen(onBack, onNavigateToDownloads)
+                                    StorageSettingsScreen(onBack)
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {

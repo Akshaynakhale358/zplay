@@ -3025,7 +3025,6 @@ fun getEntryProvider(
                     navigator.goBack()
                     if (!navigator.state.topLevelRoute.isVisibleNavigationScreen()) navigator.navigate(target)
                 },
-                onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
                 onNavigateToArtist = { navigator.navigate(Screen.Artist(it)) },
             )
         }
@@ -3051,7 +3050,6 @@ fun getEntryProvider(
         entry<Screen.Storage>(metadata = navTabMetadata) {
             StorageSettingsScreen(
                 onNavigateBack = { navigator.goBack() },
-                onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
             )
         }
     }.let { provider ->
