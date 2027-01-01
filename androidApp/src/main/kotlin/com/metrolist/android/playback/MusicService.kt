@@ -759,13 +759,13 @@ class MusicService :
                 episodeResumePosition = { song, duration ->
                     withContext(Dispatchers.IO) { PodcastLibrary.resumePosition(database, song, durationMs = duration) }
                 },
-                onPreloadFailure = { resource, song, wantVideo, error ->
+                onPreloadFailure = { resource, song, error ->
                     streamResolver.reportPlaybackFailure(
                         videoId = resource.videoId,
                         clientName = resource.clientName,
                         responseCode = error.findPlaybackHttpStatusCode(),
                         profileId = resource.profileId,
-                        hints = song.toAndroidContentHints(wantVideo),
+                        hints = song.toAndroidContentHints(wantVideo = false),
                         category = PlaybackFailureClassifier.fromThrowable(error),
                     )
                 },

@@ -72,7 +72,7 @@ internal class AndroidQueueTransitions(
     private val queue: AndroidQueueCoordinator,
     private val isCasting: () -> Boolean,
     private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
-    private val onPreloadFailure: suspend (PlaybackResource, SongItem, Boolean, Throwable) -> Unit,
+    private val onPreloadFailure: suspend (PlaybackResource, SongItem, Throwable) -> Unit,
     private val onAdvance: suspend () -> Unit,
     /** A mixed playlist's saved transition and stored analyses for a pair. */
     private val mixingPair: suspend (
@@ -533,14 +533,14 @@ internal class AndroidQueueTransitions(
             playbackSong = playbackSong,
             sourceSong = sourceSong,
             mixSource = mixSource,
-            onFailure = preloadFailureHandler(prepared, playbackSong, wantNextVideo),
+            onFailure = preloadFailureHandler(prepared, playbackSong),
         )
 
         var token = prepare(resource, playbackPositionMs)
         if (token == null && playbackSong.id != nextSong.id) {
             playbackSong = sourceSong
             playbackPositionMs = 0L
-            resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false, false) ?: return false
+            resource = cachedAudio ?: fetchPlaybackResource(playbackSong, false) ?: return false
             token = prepare(resource, playbackPositionMs)
         }
         val preparedToken = token ?: return false
@@ -698,7 +698,7 @@ internal class AndroidQueueTransitions(
                         ) {
                             preloadedNextResource
                         } else {
-                            fetchPlaybackResource(candidate, false, true)
+                            fetchPlaybackResource(candidate, true)
                         } ?: continue
                     if (sessionId != queue.queueSessionId || player.currentPlaybackInstanceId != expectedInstanceId ||
                         Settings.shared.audioQuality != audioQualitySetting
@@ -713,10 +713,9 @@ internal class AndroidQueueTransitions(
     private fun preloadFailureHandler(
         resource: PlaybackResource,
         song: SongItem,
-        wantVideo: Boolean,
     ): (Throwable) -> Unit =
         { error ->
-            scope.launch(Dispatchers.IO) { onPreloadFailure(resource, song, wantVideo, error) }
+            scope.launch(Dispatchers.IO) { onPreloadFailure(resource, song, error) }
         }
 
     fun invalidateMixForCast() {
@@ -991,7 +990,7 @@ internal class AndroidQueueTransitions(
                                     deferredSabrCacheSongs.remove(song.id)
                                     null
                                 } else {
-                                    fetchPlaybackResource(song, false, true).also { if (it == null) cacheRetryPolicy.failed(song.id) }
+                                    fetchPlaybackResource(song, true).also { if (it == null) cacheRetryPolicy.failed(song.id) }
                                 }
                             },
                             store = { resource ->
