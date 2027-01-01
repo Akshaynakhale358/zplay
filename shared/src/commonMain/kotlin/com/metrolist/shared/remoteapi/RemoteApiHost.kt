@@ -44,7 +44,6 @@ object RemoteApiStatus {
 fun RemoteApiHost(
     database: MusicDatabase,
     playbackController: PlaybackController,
-    downloads: ApiDownloads,
     lyrics: LyricsRepository,
 ) {
     if (!remoteApiSupported) return
@@ -61,8 +60,8 @@ fun RemoteApiHost(
     val allowNetwork = settings.remoteApiAllowNetwork
     val port = settings.remoteApiPort
     val operations =
-        remember(database, playbackController, downloads, lyrics) {
-            RemoteApi(database, GlobalYouTubeRepository.instance, playbackController, downloads, lyrics).operations
+        remember(database, playbackController, lyrics) {
+            RemoteApi(database, GlobalYouTubeRepository.instance, playbackController, lyrics).operations
         }
     val clients = remember { ApiClientStore(settings) }
     val service =

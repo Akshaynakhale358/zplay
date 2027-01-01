@@ -763,7 +763,6 @@ fun MetrolistApp(
         RemoteApiHost(
             database,
             playbackController,
-            remember(database, downloadManager) { AndroidApiDownloads(database, downloadManager) },
             koinInject(),
         )
         val downloadedSongIds by
