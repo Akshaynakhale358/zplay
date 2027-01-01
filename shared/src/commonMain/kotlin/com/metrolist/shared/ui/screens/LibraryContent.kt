@@ -190,7 +190,6 @@ enum class LibraryFilter {
 }
 
 enum class LibrarySortType {
-    DOWNLOADED,
     RECENTLY_ADDED,
     NAME,
     LAST_UPDATED,
