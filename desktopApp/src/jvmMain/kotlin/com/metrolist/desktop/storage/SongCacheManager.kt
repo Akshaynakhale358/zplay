@@ -160,7 +160,7 @@ object SongCacheManager {
     private var indexRetryJob: Job? = null
     private var accessSaveJob: Job? = null
     private var entriesById: Map<String, CachedSongEntry> = emptyMap()
-    private val downloadMutex = Mutex()
+    private val cacheWriteMutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _cachedSongIds = MutableStateFlow<Set<String>>(emptySet())
@@ -190,8 +190,8 @@ object SongCacheManager {
 
     suspend fun reconcileStorage() =
         withContext(Dispatchers.IO) {
-            // Downloads hold this mutex from temporary file creation through index publication.
-            downloadMutex.withLock {
+            // Cache writes hold this mutex from temporary file creation through index publication.
+            cacheWriteMutex.withLock {
                 synchronized(indexLock) {
                     DirectPlaybackCache.reconcileDirectory(playbackCaptureDirectory())
                     reconcileCacheDirectory(cacheDir, _cachedSongs.value)
@@ -199,6 +199,33 @@ object SongCacheManager {
                 }
             }
         }
+
+    private fun isValidSongId(songId: String): Boolean =
+        songId.isNotBlank() && songId.none { it == '/' || it == '\\' || it.code < 32 || it.code == 127 }
+
+    private fun promoteTempFile(
+        source: File,
+        destination: File,
+        minimumBytes: Long,
+    ): Boolean {
+        if (!source.isFile || source.length() < minimumBytes) return false
+        return try {
+            Files.move(
+                source.toPath(),
+                destination.toPath(),
+                java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+            )
+            true
+        } catch (_: java.nio.file.AtomicMoveNotSupportedException) {
+            runCatching {
+                Files.move(source.toPath(), destination.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+                true
+            }.getOrDefault(false)
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     private fun safeFile(path: String): File? =
         runCatching {
@@ -225,7 +252,7 @@ object SongCacheManager {
                                 thumbnailPath = it.thumbnailPath?.let(PortableMode::rebase),
                             )
                         }.filter {
-                            DownloadManager.isValidSongId(it.songId) &&
+                            isValidSongId(it.songId) &&
                                 safeFile(it.filePath) != null &&
                                 (it.thumbnailPath == null || safeFile(it.thumbnailPath) != null)
                         }
@@ -275,7 +302,7 @@ object SongCacheManager {
             val temp = File.createTempFile("$CACHE_INDEX_FILE_NAME.", ".tmp", cacheDir)
             try {
                 temp.writeText(json.encodeToString(entries))
-                if (!DownloadManager.promoteTempFile(temp, indexFile, 1)) {
+                if (!promoteTempFile(temp, indexFile, 1)) {
                     throw IOException("Could not replace the song cache index")
                 }
             } finally {
@@ -507,10 +534,7 @@ object SongCacheManager {
         return DirectPlaybackCache.openComplete(resource)
     }
 
-    internal val mixLocalAudio get() =
-        combine(cachedSongIds, DownloadManager.downloadedFiles) { cached, downloads ->
-            cached + downloads.map { it.songId }
-        }
+    internal val mixLocalAudio get() = cachedSongIds
 
     internal fun mixCapture(songId: String) =
         getSessionPreCachedResource(
@@ -534,7 +558,7 @@ object SongCacheManager {
         return try {
             if (!sessionCachingAllowed() || !resource.isDirectFile) return false
             val targetSongId = resource.musicVideoId ?: resource.videoId
-            if (DownloadManager.isDownloaded(targetSongId) || cachedEntry(targetSongId) != null) return true
+            if (cachedEntry(targetSongId) != null) return true
             if (DirectPlaybackCache.hasComplete(resource)) return true
             val budget = sessionCaptureBudget()
             if (budget < 1024L) return false
@@ -641,7 +665,7 @@ object SongCacheManager {
             } else {
                 song
             }
-        if (!DownloadManager.isValidSongId(targetSong.id) || cachedEntry(targetSong.id) != null) return
+        if (!isValidSongId(targetSong.id) || cachedEntry(targetSong.id) != null) return
         val job =
             scope.launch(start = CoroutineStart.LAZY) {
                 try {
