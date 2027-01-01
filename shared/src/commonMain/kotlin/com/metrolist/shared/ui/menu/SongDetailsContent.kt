@@ -105,7 +105,6 @@ import com.metrolist.shared.utils.formatLoudness
 import com.metrolist.shared.utils.isDesktop
 import com.metrolist.shared.utils.parseAudienceCount
 import com.metrolist.shared.youtube.playback.PlaybackResource
-import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
