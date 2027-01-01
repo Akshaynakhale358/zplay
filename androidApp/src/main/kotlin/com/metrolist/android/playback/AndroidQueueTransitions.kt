@@ -305,7 +305,6 @@ internal class AndroidQueueTransitions(
         scope.launch {
             snapshotFlow {
                 listOf(
-                    Settings.shared.videoViewerVisible,
                     Settings.shared.crossfadeEnabled,
                     Settings.shared.crossfadeGapless,
                 )
@@ -1074,9 +1073,9 @@ internal class AndroidQueueTransitions(
         val attempt = nextTrackPreloadAttempt ?: return false
         return isQueuePlaybackModeCurrent(
             song = sourceSong,
-            requestedWantVideo = attempt.wantVideo,
-            currentVideoViewerVisible = Settings.shared.videoViewerVisible,
-            videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
+            requestedWantVideo = false,
+            currentVideoViewerVisible = false,
+            videoPlaybackEnabled = false,
         )
     }
 
@@ -1107,13 +1106,7 @@ internal class AndroidQueueTransitions(
             player.songQueue.value
                 .getOrNull(player.currentMediaItemIndex.value + 1)
                 ?.id == nextSong.id &&
-            shouldRequestQueueVideo(
-                isVideoSong = nextSong.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
-                isLocal = nextSong.isLocal || nextSong.id.startsWith("local_"),
-                isPodcast = nextSong.isPodcast,
-                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-            ) == wantVideo
+            !wantVideo
 
     private class ArmedAutomix(
         val token: AndroidPlaybackPlayer.PlaybackPreloadToken,
