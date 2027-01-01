@@ -1553,11 +1553,8 @@ class PlayerViewModel(
         val isQueueLoading: Boolean = false,
         val queueTitle: String? = null,
         val queueChips: List<RadioQueueChip> = emptyList(),
-        val isVideoModeActive: Boolean = false,
-        val isVideoModeResolving: Boolean = false,
         val isFullscreen: Boolean = false,
         val isQueueVisible: Boolean = false,
-        val isVideoAvailable: Boolean = false,
         val isSubtitleActive: Boolean = false,
     ) {
         val isLive: Boolean get() = isResourceLive || currentSong?.isLive == true
