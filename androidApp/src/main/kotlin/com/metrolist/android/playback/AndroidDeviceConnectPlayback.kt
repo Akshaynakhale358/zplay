@@ -15,7 +15,6 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.playlistOccurrenceIdentity
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackSeekSource
@@ -302,7 +301,6 @@ internal class AndroidDeviceConnectPlayback(
                     provisional && playback?.queue?.displayedItems?.isEmpty() == true
                 if (playback != null && controllerPlayback?.queue != playback.queue) {
                     transitions.cancelNextTrackPreload()
-                    video.clearVideoMode()
                     queue.resetQueueSession(
                         playback.queue.originalItems
                             .firstOrNull()

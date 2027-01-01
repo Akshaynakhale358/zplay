@@ -162,7 +162,6 @@ import com.metrolist.shared.scrobble.ScrobbleManager
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.AutomotiveSongPlaybackMode
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.settings.displayName
@@ -344,7 +343,7 @@ class MusicService :
         private var finalPodcastWrite: Job? = null
         private val sessionIds = AtomicLong()
         private const val TAG = "MusicService"
-        private const val MUSIC_VIDEO_TAG = "MusicVideo"
+        private const val PLAYBACK_TAG = "Playback"
         const val ACTION_OPEN_PLAYER = "action_open_player"
         const val ACTION_REFRESH_AUTOMOTIVE_LIBRARY = "action_refresh_automotive_library"
         private const val HEALTHY_PLAYBACK_THRESHOLD_MS = 30_000L
@@ -1906,7 +1905,7 @@ class MusicService :
                         streamResolver.resolveRemote(
                             song.id,
                             song
-                                .toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible)
+                                .toAndroidContentHints(wantVideo = false)
                                 .copy(playbackClientOverrideId = null),
                             playbackAudioQuality(),
                             song,
@@ -2032,7 +2031,7 @@ class MusicService :
                     withContext(Dispatchers.IO) {
                         streamResolver.reportPlaybackSuccess(
                             profileId = resource.profileId,
-                            hints = song.toAndroidContentHints(wantVideo = Settings.shared.videoViewerVisible),
+                            hints = song.toAndroidContentHints(wantVideo = false),
                         )
                     }
                 }
@@ -2238,7 +2237,7 @@ class MusicService :
         }
 
         var failedResource = player.currentPlaybackResource.value
-        var hints = song.toAndroidContentHints(wantVideo = failedResource?.hasVideo ?: Settings.shared.videoViewerVisible)
+        var hints = song.toAndroidContentHints(wantVideo = false)
         var lastFailure = failure.cause ?: IllegalStateException(failure.message)
         var lastHttpStatusCode =
             failure.httpStatusCode ?: lastFailure.findMedia3HttpStatusCode() ?: lastFailure.findPlaybackHttpStatusCode()
@@ -2315,7 +2314,7 @@ class MusicService :
                 }
 
             // Music video streams fail in ways their audio does not, so the last request asks for the audio alone.
-            if (budget.requestsRemaining <= 1 && hints.wantVideo) hints = song.toAndroidContentHints(wantVideo = false)
+            
             val recoveryResource =
                 recoverPlaybackResource(
                     streamResolver = streamResolver,
@@ -2381,7 +2380,7 @@ class MusicService :
             }
 
             failedResource = freshResource
-            hints = song.toAndroidContentHints(wantVideo = freshResource.hasVideo)
+            hints = song.toAndroidContentHints(wantVideo = false)
             lastFailure = prepareFailure ?: IllegalStateException("Refreshed stream could not be prepared")
             lastHttpStatusCode = lastFailure.findMedia3HttpStatusCode() ?: lastFailure.findPlaybackHttpStatusCode()
             failureCategory =
@@ -2444,7 +2443,7 @@ class MusicService :
                                 shouldCommit = { recoveryContext.isActive && isCurrentRecovery() },
                                 onPrepareFailure = { error ->
                                     error?.let { lastFailure = it }
-                                    hints = song.toAndroidContentHints(wantVideo = fresh.hasVideo)
+                                    hints = song.toAndroidContentHints(wantVideo = false)
                                 },
                                 recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                                 seekSource =
@@ -2533,8 +2532,8 @@ class MusicService :
                             isQueuePlaybackModeCurrent(
                                 song = request.song,
                                 requestedWantVideo = expectedWantVideo,
-                                currentVideoViewerVisible = Settings.shared.videoViewerVisible,
-                                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
+                                currentVideoViewerVisible = false,
+                                videoPlaybackEnabled = false,
                             )
                     )
             }

@@ -49,7 +49,6 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.queuePlaylist
 import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -348,7 +347,7 @@ class PlayerConnection(
     private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
     internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
 
-    private val _isVideoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
+    private val _isVideoViewerVisible = MutableStateFlow(false)
     override val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
@@ -797,21 +796,6 @@ class PlayerConnection(
             }
         }
         scope.launch {
-            service.isVideoModeActive.collect {
-                _isVideoModeActive.value = it
-                updateProgress()
-            }
-        }
-        scope.launch {
-            service.isVideoModeResolving.collect { _isVideoModeResolving.value = it }
-        }
-        scope.launch {
-            service.isVideoViewerVisible.collect {
-                _isVideoViewerVisible.value = it
-                updateProgress()
-            }
-        }
-        scope.launch {
             service.sleepTimerController.state.collect { _sleepTimerState.value = it }
         }
     }
@@ -826,12 +810,9 @@ class PlayerConnection(
         val dur = _duration.value
         if (dur > 0) {
             _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
-            val inVideoMode = _isVideoModeActive.value || _isVideoViewerVisible.value
             val buffered = (_bufferedPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
             _bufferedProgress.value =
                 when {
-                    inVideoMode -> buffered
-
                     // A cast receiver streams on its own, so this phone's buffer and stored audio say nothing about it.
                     _castState.value.isConnected -> 0f
 
