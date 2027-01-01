@@ -25,4 +25,3 @@ data class CachedAudioEntity(
 )
 
 const val KIND_CACHE = "CACHE"
-const val KIND_DOWNLOAD = "DOWNLOAD"

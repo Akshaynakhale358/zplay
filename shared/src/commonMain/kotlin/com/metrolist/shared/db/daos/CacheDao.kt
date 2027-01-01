@@ -5,7 +5,6 @@ import androidx.room3.Delete
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
-import androidx.room3.RawQuery
 import androidx.room3.RoomRawQuery
 import androidx.room3.Transaction
 import androidx.room3.Upsert
@@ -179,146 +178,9 @@ interface CacheDao {
         upsert(current.copy(userLyrics = lyrics, userLyricsDraft = draft))
     }
 
-    @Query(
-        """
-        SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
-        JOIN playlist_song_map m ON m.playlistId = p.id
-        JOIN song s ON s.id = m.songId
-        LEFT JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-        GROUP BY p.id
-        HAVING COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
-          AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
-        UNION
-        SELECT 'album:' || a.id FROM album a
-        JOIN (
-            SELECT albumId, songId FROM song_album_map
-            UNION
-            SELECT s.albumId, s.id AS songId FROM song s
-            JOIN album a ON a.id = s.albumId
-            WHERE (SELECT COUNT(*) FROM song_album_map WHERE albumId = a.id) < a.songCount
-        ) tracks ON tracks.albumId = a.id
-        JOIN song s ON s.id = tracks.songId
-        LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-        GROUP BY a.id
-        HAVING a.songCount > 0 AND COUNT(*) >= a.songCount
-            AND COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
-        """,
-    )
-    fun downloadedCollectionKeys(): Flow<List<String>>
-
-    @RawQuery(
-        observedEntities = [PlaylistEntity::class, PlaylistSongMap::class, AlbumEntity::class, SongAlbumMap::class, SongEntity::class],
-    )
-    fun downloadedCollectionKeys(query: RoomRawQuery): Flow<List<String>>
-
-    fun downloadedCollectionKeys(songIds: List<String>): Flow<List<String>> {
-        if (songIds.isEmpty()) return flowOf(emptyList())
-        // Hex literals keep external IDs out of SQL syntax without SQLite's bound-parameter limit.
-        val available = songIds.joinToString(",") { "CAST(X'${it.encodeToByteArray().toHexString()}' AS TEXT)" }
-        return downloadedCollectionKeys(
-            RoomRawQuery(
-                """
-                SELECT 'playlist:' || COALESCE(p.browseId, p.id) FROM playlist p
-                JOIN playlist_song_map m ON m.playlistId = p.id
-                JOIN song s ON s.id = m.songId
-                GROUP BY p.id
-                HAVING COUNT(*) = SUM(s.isUnavailable OR m.songId IN ($available)) AND SUM(NOT s.isUnavailable) > 0
-                  AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
-                UNION
-                SELECT 'album:' || a.id FROM album a
-                JOIN (
-                    SELECT albumId, songId FROM song_album_map
-                    UNION
-                    SELECT s.albumId, s.id AS songId FROM song s
-                    JOIN album a ON a.id = s.albumId
-                    WHERE (SELECT COUNT(*) FROM song_album_map WHERE albumId = a.id) < a.songCount
-                ) tracks ON tracks.albumId = a.id
-                JOIN song s ON s.id = tracks.songId
-                GROUP BY a.id
-                HAVING a.songCount > 0 AND COUNT(*) >= a.songCount AND COUNT(*) = SUM(s.isUnavailable OR s.id IN ($available)) AND SUM(NOT s.isUnavailable) > 0
-                """.trimIndent(),
-            ),
-        )
-    }
-
-    @Query(
-        """
-        SELECT EXISTS(
-            SELECT p.id FROM playlist p JOIN playlist_song_map m ON m.playlistId = p.id
-            JOIN song s ON s.id = m.songId
-            LEFT JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-            WHERE p.id = :id OR p.browseId = :id OR p.browseId = 'VL' || :id
-            GROUP BY p.id
-            HAVING COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
-            AND (p.isLocal = 1 OR p.browseId IS NULL OR (p.remoteSongCount > 0 AND COUNT(*) >= p.remoteSongCount))
-        )
-        """,
-    )
-    fun isPlaylistDownloaded(id: String): Flow<Boolean>
-
-    @Query(
-        """
-        SELECT EXISTS(
-            SELECT a.id FROM album a
-            JOIN (
-                SELECT albumId, songId FROM song_album_map
-                UNION
-                SELECT s.albumId, s.id AS songId FROM song s
-                JOIN album a ON a.id = s.albumId
-                WHERE (SELECT COUNT(*) FROM song_album_map WHERE albumId = a.id) < a.songCount
-            ) tracks ON tracks.albumId = a.id
-            JOIN song s ON s.id = tracks.songId
-            LEFT JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-            WHERE a.id = :id GROUP BY a.id
-            HAVING a.songCount > 0 AND COUNT(*) >= a.songCount
-            AND COUNT(*) = SUM(s.isUnavailable OR c.songId IS NOT NULL) AND SUM(NOT s.isUnavailable) > 0
-        )
-        """,
-    )
-    fun isAlbumDownloaded(id: String): Flow<Boolean>
-
-    @Query(
-        """
-        SELECT DISTINCT c.songId FROM playlist p JOIN playlist_song_map m ON m.playlistId = p.id
-        JOIN cached_audio c ON c.songId = m.songId AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-        WHERE p.id = :id OR p.browseId = :id OR p.browseId = 'VL' || :id
-        """,
-    )
-    suspend fun playlistDownloadIds(id: String): List<String>
-
-    @Query(
-        """
-        SELECT c.songId FROM song s
-        JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-        WHERE s.id IN (
-            SELECT songId FROM song_album_map WHERE albumId = :id
-            UNION
-            SELECT id FROM song WHERE albumId = :id
-        )
-        """,
-    )
-    suspend fun albumDownloadIds(id: String): List<String>
-
-    @Query("SELECT EXISTS(SELECT 1 FROM cached_audio WHERE songId = :songId AND kind = 'DOWNLOAD' AND fileSize > 0)")
-    fun isSongDownloaded(songId: String): Flow<Boolean>
-
     @Transaction
     @Query("SELECT * FROM cached_audio WHERE songId = :songId")
     suspend fun cachedAudio(songId: String): CachedAudioEntity?
-
-    @Transaction
-    @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY cachedAt DESC")
-    fun cachedAudioByKind(kind: String): Flow<List<CachedAudioEntity>>
-
-    @Query(
-        """
-        UPDATE cached_audio SET cachedAt = (SELECT dateDownload FROM song WHERE id = cached_audio.songId)
-        WHERE kind = 'DOWNLOAD' AND EXISTS (
-            SELECT 1 FROM song WHERE id = cached_audio.songId AND dateDownload < cached_audio.cachedAt
-        )
-        """,
-    )
-    suspend fun restoreDownloadDates()
 
     @Query("SELECT songId, filePath FROM cached_audio WHERE kind = :kind AND songId IN (:songIds)")
     suspend fun cachedAudioCandidates(
