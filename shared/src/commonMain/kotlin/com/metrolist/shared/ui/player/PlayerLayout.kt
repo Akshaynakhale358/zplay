@@ -394,44 +394,10 @@ internal fun TabletPlayerContent(
                                             onClose()
                                         },
                                     )
-                                } else if (showVideoButton && showCastButton) {
-                                    Spacer(Modifier.width(topButtonSize))
+                                }
                                 }
                                 // Keep the video switch centered when the queue is beside the player.
                                 if (compactWidth) Spacer(Modifier.weight(1f))
-                                if (showVideoButton) {
-                                    if (playerType == PlayerType.CLASSIC) {
-                                        VintageAudioVideoModeSwitcher(
-                                            songDescription = stringResource(Res.string.song),
-                                            videoDescription = stringResource(Res.string.video),
-                                            isVideoActive = isVideoModeActive,
-                                            isResolving = isVideoModeResolving,
-                                            onSongClick = {
-                                                hapticManager.perform(HapticEvent.PRESS)
-                                                playerConnection?.setVideoMode(false)
-                                            },
-                                            onVideoClick = {
-                                                hapticManager.perform(HapticEvent.PRESS)
-                                                playerConnection?.setVideoMode(true)
-                                            },
-                                        )
-                                    } else {
-                                        LandscapePlayerModeSwitcher(
-                                            isVideoActive = isVideoModeActive,
-                                            isResolving = isVideoModeResolving,
-                                            buttonHeight = topButtonSize,
-                                            onSongClick = {
-                                                hapticManager.perform(HapticEvent.PRESS)
-                                                playerConnection?.setVideoMode(false)
-                                            },
-                                            onVideoClick = {
-                                                hapticManager.perform(HapticEvent.PRESS)
-                                                playerConnection?.setVideoMode(true)
-                                            },
-                                            modifier = Modifier.playerControlBlend(),
-                                        )
-                                    }
-                                }
                                 if (compactWidth) Spacer(Modifier.weight(1f))
                                 if (showCastButton) {
                                     LandscapePlayerCastButton(
@@ -476,7 +442,7 @@ internal fun TabletPlayerContent(
                                         contentColor = textBackgroundColor,
                                     )
                                 }
-                            } else if (currentSong?.displayThumbnail != null || showVideoSurface) {
+                            } else if (currentSong?.displayThumbnail != null) {
                                 ArtworkSwipeBox(
                                     enabled = artworkSwipeEnabled,
                                     sensitivity = artworkSwipeSensitivity,
@@ -486,7 +452,6 @@ internal fun TabletPlayerContent(
                                     nextArtworkUrl = uiState.nextArtworkUrl(),
                                     previousSong = uiState.previousQueueItem(),
                                     nextSong = uiState.nextQueueItem(),
-                                    downloadedSongIds = platform.downloadedSongIds(),
                                     trackKey =
                                         uiState.queueItems.getOrNull(uiState.currentQueueIndex)?.id?.let { id ->
                                             "$id#${uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex)}"
@@ -548,16 +513,6 @@ internal fun TabletPlayerContent(
                                         )
                                         artworkOverlay(
                                             Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(PlayerArtworkCornerRadius)),
-                                        )
-                                    }
-                                    if (showVideoSurface || prepareVideoSurface) {
-                                        platform.MusicVideoSurface(
-                                            modifier = Modifier.requiredSize(artworkSize),
-                                            cornerRadius = PlayerArtworkCornerRadius,
-                                            fillContainer = true,
-                                            showControls = showVideoSurface,
-                                            showPlaceholder = showVideoSurface,
-                                            onFullscreenClick = onToggleFullscreen,
                                         )
                                     }
                                 }
@@ -651,7 +606,7 @@ internal fun TabletPlayerContent(
                                             spacing = if (compactWidth) 8.dp else 40.dp,
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
-                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
+                                            showLoadingIndicator = true,
                                             onSkipPrevious = transport::skipPrevious,
                                             onTogglePlay = transport::togglePlay,
                                             onSkipNext = transport::skipNext,
@@ -664,7 +619,7 @@ internal fun TabletPlayerContent(
                                         PlayerPrimaryControls(
                                             isPlaying = isPlaying,
                                             isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
-                                            showLoadingIndicator = !(showVideoButton && isVideoModeResolving),
+                                            showLoadingIndicator = true,
                                             playText = stringResource(Res.string.play),
                                             pauseText = stringResource(Res.string.pause),
                                             onSkipPrevious = transport::skipPrevious,
@@ -766,91 +721,6 @@ internal fun TabletPlayerContent(
 /** Mandatory gesture insets persist with hidden system bars and would shift centered content upward. */
 @Composable
 private fun Modifier.landscapePlayerInsets(): Modifier = windowInsetsPadding(playerSafeDrawing())
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun LandscapePlayerModeSwitcher(
-    isVideoActive: Boolean,
-    isResolving: Boolean,
-    buttonHeight: Dp,
-    onSongClick: () -> Unit,
-    onVideoClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val songText =
-        stringResource(Res.string.song)
-    val videoText =
-        stringResource(Res.string.video)
-    val colors =
-        ToggleButtonDefaults.colors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContainerColor = MaterialTheme.colorScheme.primary,
-            checkedContentColor = MaterialTheme.colorScheme.onPrimary,
-            disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant,
-            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-
-    Row(
-        modifier = modifier.height(buttonHeight),
-        horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-    ) {
-        val songSelected = !isVideoActive
-        ToggleButton(
-            checked = songSelected,
-            enabled = !isResolving,
-            onCheckedChange = { onSongClick() },
-            shapes = staticConnectedLeadingButtonShapes(),
-            contentPadding = PaddingValues(0.dp),
-            colors = colors,
-            modifier =
-                Modifier.size(width = 46.dp, height = buttonHeight).tvFocusHighlight(
-                    staticConnectedLeadingButtonShapes().shape,
-                    color = if (songSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                ),
-        ) {
-            if (isResolving && isVideoActive && LocalPlayerContentActive.current) {
-                LoadingIndicator(
-                    modifier = Modifier.size(18.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector = if (songSelected) MetrolistIcons.Filled.Headphones else MetrolistIcons.Outlined.Headphones,
-                    contentDescription = songText,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        ToggleButton(
-            checked = isVideoActive,
-            enabled = !isResolving,
-            onCheckedChange = { onVideoClick() },
-            shapes = staticConnectedTrailingButtonShapes(),
-            contentPadding = PaddingValues(0.dp),
-            colors = colors,
-            modifier =
-                Modifier.size(width = 46.dp, height = buttonHeight).tvFocusHighlight(
-                    staticConnectedTrailingButtonShapes().shape,
-                    color = if (isVideoActive) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                ),
-        ) {
-            if (isResolving && !isVideoActive && LocalPlayerContentActive.current) {
-                LoadingIndicator(
-                    modifier = Modifier.size(18.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            } else {
-                Icon(
-                    imageVector =
-                        if (isVideoActive) MetrolistIcons.Filled.SmartDisplay else MetrolistIcons.Outlined.SmartDisplay,
-                    contentDescription = videoText,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-    }
-}
 
 @Composable
 private fun LandscapePlayerCollapseButton(
@@ -1042,7 +912,7 @@ internal fun LandscapePlayerContent(
     val artworkSeekStepMs = Settings.shared.seekDurationSeconds * 1000L
     val isPlaybackLoading by viewModel.isPlaybackLoading.collectWhilePlayerActive()
     val volume by playerConnection?.volume?.collectWhilePlayerActive() ?: remember { mutableFloatStateOf(1f) }
-    val canvasOverlay = overlayControls && usesCanvasThumbnail && !uiState.isLyricsVisible && !showVideoSurface
+    val canvasOverlay = overlayControls && usesCanvasThumbnail && !uiState.isLyricsVisible
     val lyricsBesideCover = overlayControls && lyricsExpanded
     val chromeLayout = canvasOverlay || lyricsBesideCover
     val autoHideChrome =
@@ -1118,271 +988,7 @@ internal fun LandscapePlayerContent(
         val showTopVideoSwitch = showVideoButton && isTv
         // Only the TV audio/video switcher sits above the controls.
         val controlsTopPadding =
-            if (showTopVideoSwitch) {
-                topButtonSize + if (compactHeight) 4.dp else 16.dp
-            } else {
-                0.dp
-            }
-        val rightPaneWidth = controlWidth - paneStartGap - paneEndGap
-        val isClassic = playerType == PlayerType.CLASSIC
-        val isVintage = playerType == PlayerType.VINTAGE
-
-        val overflowButton: @Composable () -> Unit = {
-            FilledIconButton(
-                onClick = {
-                    hapticManager.perform(HapticEvent.PRESS)
-                    onShowPlayerMenu()
-                },
-                shapes = IconButtonDefaults.shapes(shape = CircleShape),
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = playerInactiveControlContainerColor(),
-                        contentColor = playerControlContentColor(),
-                    ),
-                modifier =
-                    Modifier
-                        .size(if (compactHeight) 36.dp else 40.dp)
-                        .tvFocusHighlight(CircleShape, bringIntoView = false)
-                        .navigationPopupSource()
-                        .playerControlBlend(),
-            ) {
-                Icon(
-                    MetrolistIcons.Default.MoreVert,
-                    contentDescription = stringResource(Res.string.more_options),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        val buttonGroup: @Composable (Modifier) -> Unit = { modifier ->
-            PlayerConnectedButtonGroup(
-                onQueueClick = onOpenQueue,
-                onLyricsClick = {
-                    hapticManager.perform(HapticEvent.PRESS)
-                    onIsLyricsVisibleChange(!uiState.isLyricsVisible)
-                },
-                isLyricsActive = uiState.isLyricsVisible,
-                isQueueActive = false,
-                modifier = modifier,
-                compact = compactHeight,
-                onShuffleClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            hapticManager.toggle(!isShuffleOn)
-                            viewModel.toggleShuffle()
-                        }
-                    } else {
-                        null
-                    },
-                isShuffled = isShuffleOn,
-                onRepeatClick =
-                    {
-                        hapticManager.perform(HapticEvent.PRESS)
-                        viewModel.toggleRepeat()
-                    }.takeUnless { isListenTogetherGuest },
-                repeatMode =
-                    when (repeatMode) {
-                        1 -> RepeatMode.ONE
-                        2 -> RepeatMode.ALL
-                        else -> RepeatMode.OFF
-                    },
-                onSleepTimerClick =
-                    if (!isListenTogetherGuest) {
-                        {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onShowSleepTimer()
-                        }
-                    } else {
-                        null
-                    },
-                isSleepTimerActive = sleepTimerState.isActive,
-                sleepTimerDisplay =
-                    sleepTimerState.remainingMs
-                        ?.takeIf { sleepTimerState.isActive }
-                        ?.let(::formatSleepTimerRemaining),
-                sleepTimerContentDescription = sleepTimerContentDescription(sleepTimerState),
-                touchTarget = if (compactHeight) 36.dp else 40.dp,
-            )
-        }
-        // Title, artist and small transport placed over the canvas or the cover beside fullscreen lyrics.
-        val overlayNowPlaying: @Composable (Modifier) -> Unit = { modifier ->
-            Column(modifier) {
-                Text(
-                    text = currentSong?.title ?: stringResource(Res.string.unknown),
-                    style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier =
-                        Modifier.clickable(enabled = currentSong?.albumId != null) {
-                            currentSong?.albumId?.let(onNavigateToAlbum)
-                        },
-                )
-                PlayerArtistLine(
-                    artists = currentSong?.artists,
-                    isExplicit = currentSong?.isExplicit == true,
-                    onNavigateToArtist = onNavigateToArtist,
-                    iterations = if (LocalPlayerContentActive.current) 1 else 0,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 2.dp),
-                )
-                if (!isListenTogetherGuest && controlsVisible) {
-                    Spacer(Modifier.height(8.dp))
-                    PlayerPrimaryControls(
-                        isPlaying = isPlaying,
-                        isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
-                        playText = stringResource(Res.string.play),
-                        pauseText = stringResource(Res.string.pause),
-                        onSkipPrevious = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            viewModel.previous()
-                        },
-                        onTogglePlay = viewModel::togglePlayPause,
-                        onSkipNext = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            viewModel.next()
-                        },
-                        onLongSkipPrevious = viewModel::previousTrack,
-                        onLongSkipNext = viewModel::nextTrack,
-                        showLabels = false,
-                        sideButtonContainerColor = Color.Transparent,
-                        sideButtonContentColor = Color.White,
-                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
-                        buttonHeight = 40.dp,
-                        modifier = Modifier.width(LandscapeOverlayTransportWidth),
-                    )
-                }
-            }
-        }
-        val bottomControls: @Composable () -> Unit = {
-            AnimatedVisibility(
-                visible = controlsVisible,
-                enter = expandVertically(resizeMotion()) + fadeIn(),
-                exit = shrinkVertically(resizeMotion()) + fadeOut(),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                if (isClassic) {
-                    VintageClassicBottomBar(
-                        queueText = stringResource(Res.string.queue),
-                        sleepTimerText = stringResource(Res.string.sleep_timer),
-                        sleepTimerRemaining =
-                            sleepTimerState.remainingMs
-                                ?.takeIf { sleepTimerState.isActive }
-                                ?.let(::formatSleepTimerRemaining),
-                        isSleepTimerEnabled = sleepTimerState.isActive,
-                        sleepTimerDescription = sleepTimerContentDescription(sleepTimerState),
-                        onSleepTimerClick =
-                            if (!isListenTogetherGuest) {
-                                {
-                                    hapticManager.perform(HapticEvent.PRESS)
-                                    onShowSleepTimer()
-                                }
-                            } else {
-                                null
-                            },
-                        lyricsText = stringResource(Res.string.lyrics),
-                        onQueueClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onOpenQueue()
-                        },
-                        onLyricsClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            onIsLyricsVisibleChange(!uiState.isLyricsVisible)
-                        },
-                        iconColor = playerAccentContentColor(),
-                        labelColor = playerControlContentColor(),
-                        horizontalPadding = 0.dp,
-                        verticalPadding = if (compactHeight) 0.dp else 12.dp,
-                    )
-                } else {
-                    Row(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = if (compactHeight) 6.dp else 12.dp)
-                                .height(if (compactHeight) 44.dp else 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        buttonGroup(Modifier.weight(1f, fill = false))
-
-                        Box(modifier = Modifier.padding(start = 8.dp)) {
-                            overflowButton()
-                        }
-                    }
-                }
-            }
-        }
-
-        if (isTv && !liquidBehindControls) {
-            Box(
-                Modifier.fillMaxSize().drawBehind {
-                    val start = if (layoutDirection == LayoutDirection.Ltr) 0f else size.width
-                    val controlsStart = (size.width / 2 + LandscapeRightPaneStartGap.toPx()) / size.width
-                    val fadeStart = 0.25f
-                    val fadeLength = controlsStart - fadeStart
-                    drawRect(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            fadeStart to Color.Transparent,
-                            (fadeStart + fadeLength * 0.45f) to controlsSurface.copy(alpha = 0.18f),
-                            (fadeStart + fadeLength * 0.8f) to controlsSurface.copy(alpha = 0.55f),
-                            controlsStart to controlsSurface,
-                            1f to controlsSurface,
-                            startX = start,
-                            endX = size.width - start,
-                        ),
-                    )
-                },
-            )
-        }
-
-        if (showTopVideoSwitch) {
-            Box(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = verticalPadding, end = paneEndGap)
-                        .width(rightPaneWidth)
-                        .zIndex(1f)
-                        .focusProperties { if (isTv && playPauseFocusRequester != null) down = playPauseFocusRequester },
-                contentAlignment = Alignment.TopCenter,
-            ) {
-                if (isClassic) {
-                    VintageAudioVideoModeSwitcher(
-                        songDescription = stringResource(Res.string.song),
-                        videoDescription = stringResource(Res.string.video),
-                        isVideoActive = isVideoModeActive,
-                        isResolving = isVideoModeResolving,
-                        onSongClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            playerConnection?.setVideoMode(false)
-                        },
-                        onVideoClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            playerConnection?.setVideoMode(true)
-                        },
-                    )
-                } else {
-                    LandscapePlayerModeSwitcher(
-                        isVideoActive = isVideoModeActive,
-                        isResolving = isVideoModeResolving,
-                        buttonHeight = topButtonSize,
-                        onSongClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            playerConnection?.setVideoMode(false)
-                        },
-                        onVideoClick = {
-                            hapticManager.perform(HapticEvent.PRESS)
-                            playerConnection?.setVideoMode(true)
-                        },
-                        modifier = Modifier.playerControlBlend(),
-                    )
-                }
-            }
-        }
-
-        if (showTopCollapseButton && isTv && onClose != null) {
+            if (showTopCollapseButton && isTv && onClose != null) {
             onClose?.let { close ->
                 LandscapePlayerCollapseButton(
                     isClassic = isClassic,
@@ -1475,7 +1081,7 @@ internal fun LandscapePlayerContent(
                                     isCasting = castState.isConnected,
                                     isBuffering = castState.isBuffering,
                                 )
-                            } else if (showVideoSurface || currentSong?.displayThumbnail != null) {
+                            } else if (currentSong?.displayThumbnail != null) {
                                 ArtworkSwipeBox(
                                     enabled = artworkSwipeEnabled,
                                     sensitivity = artworkSwipeSensitivity,
@@ -1485,7 +1091,6 @@ internal fun LandscapePlayerContent(
                                     nextArtworkUrl = uiState.nextArtworkUrl(),
                                     previousSong = uiState.previousQueueItem(),
                                     nextSong = uiState.nextQueueItem(),
-                                    downloadedSongIds = platform.downloadedSongIds(),
                                     trackKey =
                                         uiState.queueItems.getOrNull(uiState.currentQueueIndex)?.id?.let { id ->
                                             "$id#${uiState.queueEntryKeys.getOrNull(uiState.currentQueueIndex)}"
@@ -1548,7 +1153,7 @@ internal fun LandscapePlayerContent(
                                         }
                                     },
                                 ) {
-                                    if (!showVideoSurface && !usesFullscreenThumbnail && !usesCanvasThumbnail) {
+                                    if (!usesFullscreenThumbnail && !usesCanvasThumbnail) {
                                         CrossfadeArtwork(
                                             animate = LocalPlayerContentActive.current,
                                             currentUrl = requireNotNull(currentSong?.displayThumbnail),
@@ -1564,16 +1169,6 @@ internal fun LandscapePlayerContent(
                                         )
                                         artworkOverlay(
                                             Modifier.requiredSize(artworkSize).clip(RoundedCornerShape(PlayerArtworkCornerRadius)),
-                                        )
-                                    }
-                                    if (showVideoSurface || prepareVideoSurface) {
-                                        platform.MusicVideoSurface(
-                                            modifier = Modifier.requiredSize(artworkSize),
-                                            cornerRadius = PlayerArtworkCornerRadius,
-                                            fillContainer = true,
-                                            showControls = showVideoSurface,
-                                            showPlaceholder = showVideoSurface,
-                                            onFullscreenClick = onToggleFullscreen,
                                         )
                                     }
                                 }
@@ -1850,7 +1445,7 @@ internal fun LandscapePlayerContent(
                                                     ),
                                                 isPlaying = isPlaying,
                                                 isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
-                                                showLoadingIndicator = !(showTopVideoSwitch && isVideoModeResolving),
+                                                showLoadingIndicator = true,
                                                 repeatMode = repeatMode,
                                                 isLiked = isLiked,
                                                 onToggleRepeat = {
@@ -1900,7 +1495,7 @@ internal fun LandscapePlayerContent(
                                                     },
                                                 isPlaying = isPlaying,
                                                 isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
-                                                showLoadingIndicator = !(showTopVideoSwitch && isVideoModeResolving),
+                                                showLoadingIndicator = true,
                                                 onSkipPrevious = transport::skipPrevious,
                                                 onTogglePlay = transport::togglePlay,
                                                 onSkipNext = transport::skipNext,
@@ -1915,7 +1510,7 @@ internal fun LandscapePlayerContent(
                                             PlayerPrimaryControls(
                                                 isPlaying = isPlaying,
                                                 isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
-                                                showLoadingIndicator = !(showTopVideoSwitch && isVideoModeResolving),
+                                                showLoadingIndicator = true,
                                                 playText = stringResource(Res.string.play),
                                                 pauseText = stringResource(Res.string.pause),
                                                 onSkipPrevious = transport::skipPrevious,
