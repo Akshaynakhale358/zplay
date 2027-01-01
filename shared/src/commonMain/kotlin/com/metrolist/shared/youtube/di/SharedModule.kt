@@ -18,7 +18,6 @@ import com.metrolist.shared.api.lyrics.LyricsClient
 import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.repository.LyricsRepository
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.youtube.logging.MetrolistInnerTubeLogger
@@ -78,12 +77,9 @@ val sharedModule =
                 tokenProvider = getOrNull(),
                 clientHealthTracker = get(),
                 playerConfigRefresh = { get<YouTubeCipherService>().refreshAfterStreamRejection() },
-                musicVideoResolver = get(),
                 localAudioSource = getOrNull<LocalAudioSource>(),
             )
         }
-
-        single<MusicVideoResolver> { MusicVideoResolver() }
 
         single { GlobalYouTube.repository }
         single<YouTubeLyricsApi> { InnerTubeLyricsApi(get()) }
