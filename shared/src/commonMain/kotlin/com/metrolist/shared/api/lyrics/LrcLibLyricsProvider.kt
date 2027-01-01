@@ -283,7 +283,7 @@ private fun normalizeLyricsText(value: String): String =
 private fun cleanLyricsCoreTitle(value: String): String =
     normalizeLyricsText(
         value.replace(
-            Regex("""(?i)\\b(official|music|video|lyrics?|audio|hd|4k)\\b"""),
+            Regex("""(?i)\b(official|music|video|lyrics?|audio|hd|4k)\b"""),
             " ",
         ),
     )
