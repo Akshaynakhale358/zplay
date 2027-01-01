@@ -717,19 +717,11 @@ class DefaultStreamResolver(
                 },
         )
 
-        val extractVideoId = videoId
-        val extractWantVideo = false
 
         val isLive = (hints.isLive == true || sourceSong?.isLive == true) && sourceSong?.duration?.let { it > 0L } != true
         if (isLive) {
             val hlsResource =
-                resolveHlsStream(
-                    videoId,
-                    extractVideoId,
-                    extractWantVideo,
-                    hints.maxVideoHeight,
-                    sourceSong?.duration,
-                )
+                resolveHlsStream(videoId, sourceSong?.duration)
             if (hlsResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve HLS stream success client=${hlsResource.clientName} elapsed=${elapsed}ms")
@@ -755,7 +747,7 @@ class DefaultStreamResolver(
                 Settings.shared.devtoolsPlaybackClient != YouTubeClient.ANDROID.clientName
         val extractHints =
             hints.copy(
-                wantVideo = extractWantVideo,
+                wantVideo = false,
                 isUploaded = hints.isUploaded,
                 isLive = hints.isLive.takeUnless { isLive },
                 playbackClientOverrideId = hints.playbackClientOverrideId.takeUnless { liveOverride },
@@ -993,7 +985,6 @@ class DefaultStreamResolver(
                     videoId,
                     extractVideoId,
                     extractWantVideo,
-                    counterpartSource,
                     hints.maxVideoHeight,
                     stream.finiteDurationSeconds ?: sourceSong?.duration,
                 )
@@ -1105,15 +1096,12 @@ class DefaultStreamResolver(
 
     private suspend fun resolveHlsStream(
         videoId: String,
-        extractVideoId: String,
-        extractWantVideo: Boolean,
-        maxVideoHeight: Int?,
         sourceDurationSeconds: Long?,
     ): PlaybackResource? =
         try {
             val response =
                 innerTube
-                    .player(YouTubeClient.ANDROID, extractVideoId)
+                    .player(YouTubeClient.ANDROID, videoId)
                     .bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             val hlsUrl =
                 response["streamingData"]
@@ -1131,12 +1119,7 @@ class DefaultStreamResolver(
                     ?: sourceDurationSeconds?.takeIf { it > 0L }
             val isLive = response.isLivePlayerResponse(sourceDurationSeconds)
             if (hlsUrl != null) {
-                var resolvedAudioUrl = hlsUrl
-                var resolvedVideoUrl = if (extractWantVideo) hlsUrl else null
-                var resolvedWidth: Int? = null
-                var resolvedHeight: Int? = null
-                var resolvedBitrate: Long? = null
-
+                var audioUrl = hlsUrl
                 try {
                     val manifestText =
                         withTimeoutOrNull(4000.milliseconds) {
@@ -1153,40 +1136,18 @@ class DefaultStreamResolver(
                     if (!manifestText.isNullOrBlank()) {
                         val variants = parseHlsMasterPlaylist(hlsUrl, manifestText)
                         if (variants.isNotEmpty()) {
-                            val sorted =
-                                variants.sortedWith(
-                                    compareByDescending<HlsStreamVariant> { it.height }
-                                        .thenByDescending { it.bandwidth },
-                                )
-                            val chosenVideo =
-                                if (maxVideoHeight != null) {
-                                    sorted.firstOrNull { it.height <= maxVideoHeight } ?: sorted.last()
-                                } else {
-                                    sorted.firstOrNull { it.height <= 1080 } ?: sorted.first()
-                                }
-                            val chosenAudio = sorted.firstOrNull { it.height in 360..720 } ?: chosenVideo
-
-                            resolvedAudioUrl = chosenAudio.url
-                            resolvedVideoUrl = chosenVideo.url
-                            resolvedWidth = chosenVideo.width
-                            resolvedHeight = chosenVideo.height
-                            resolvedBitrate = chosenVideo.bandwidth
-
-                            YtLogger.d(
-                                TAG,
-                                "Resolved HLS stream variants: " +
-                                    "video=${chosenVideo.width}x${chosenVideo.height}@${chosenVideo.bandwidth}bps " +
-                                    "audio=${chosenAudio.width}x${chosenAudio.height}",
-                            )
+                            val chosenAudio = variants.firstOrNull { it.height in 360..720 } ?: variants.maxBy { it.bandwidth }
+                            audioUrl = chosenAudio.url
+                            YtLogger.d(TAG, "Resolved audio HLS variant bandwidth=${chosenAudio.bandwidth}bps")
                         }
                     }
-                } catch (e: Exception) {
-                    YtLogger.w(TAG, "Failed to resolve HLS variant: ${e::class.simpleName ?: "unknown"}")
+                } catch (error: Exception) {
+                    YtLogger.w(TAG, "Failed to resolve audio HLS variant: ${error::class.simpleName ?: "unknown"}")
                 }
 
                 PlaybackResource(
                     videoId = videoId,
-                    url = resolvedAudioUrl,
+                    url = audioUrl,
                     headers = mapOf("User-Agent" to YouTubeClient.ANDROID.userAgent),
                     loudnessDb = null,
                     expiresAt = null,
@@ -1196,19 +1157,14 @@ class DefaultStreamResolver(
                     durationSeconds = durationSeconds.takeUnless { isLive },
                     isLive = isLive,
                     requireBoundedRange = false,
-                    videoUrl = resolvedVideoUrl.takeIf { extractWantVideo },
-                    videoWidth = resolvedWidth,
-                    videoHeight = resolvedHeight,
-                    videoBitrate = resolvedBitrate?.toInt(),
-                    musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
                 )
             } else {
                 null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.w(TAG, "Android HLS stream resolution failed type=${e::class.simpleName ?: "unknown"}")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            YtLogger.w(TAG, "Android HLS audio resolution failed type=${error::class.simpleName ?: "unknown"}")
             null
         }
 
