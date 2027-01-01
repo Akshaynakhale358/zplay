@@ -685,10 +685,7 @@ internal class AndroidQueueTransitions(
                         return@launch
                     }
                     if (!PlaybackNetworkStateStore.current.connected || Settings.shared.maxSongCacheSize == 0) return@launch
-                    if (BlockedContent.isBlocked(candidate) ||
-                        audioCacheManager.isDownloaded(candidate.id, readSpanProbe = true) ||
-                        audioCacheManager.isCached(candidate.id, readSpanProbe = true)
-                    ) {
+                    if (BlockedContent.isBlocked(candidate) || audioCacheManager.isCached(candidate.id, readSpanProbe = true)) {
                         continue
                     }
                     val resource =
