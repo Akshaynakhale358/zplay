@@ -76,15 +76,11 @@ class DesktopPlaybackController(
             PlayerState.queue.currentIndex,
             PlayerState.castManager.state,
             PlayerState.castManager.devices,
-            snapshotFlow { Triple(UiState.showVideoViewer, PlayerState.isVideoAvailable, PlayerState.isVideoResolving) },
-        ) { state, index, castState, castDevices, videoState ->
+        ) { state, index, castState, castDevices ->
             state.copy(
                 currentQueueIndex = index,
                 castState = castState,
                 castDevices = castDevices,
-                isVideoModeActive = videoState.first,
-                isVideoAvailable = videoState.second,
-                isVideoResolving = videoState.third,
             )
         }.combine(snapshotFlow { PlayerState.isPlaybackLoading }) { state, isLoading ->
             state.copy(isLoading = isLoading)
@@ -328,18 +324,6 @@ class DesktopPlaybackController(
     }
 
     override fun reorderQueue(order: List<Int>) = PlayerState.reorderQueue(order)
-
-    override fun toggleVideoMode() = PlayerState.requestVideoMode()
-
-    override fun setVideoMode(wantVideo: Boolean) {
-        if (wantVideo) {
-            if (!UiState.showVideoViewer) {
-                PlayerState.requestVideoMode()
-            }
-        } else {
-            PlayerState.closeVideoViewer()
-        }
-    }
 
     override fun startCastDiscovery() = PlayerState.startCastDiscovery()
 
