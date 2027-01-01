@@ -1441,6 +1441,111 @@ class PlayerViewModel(
             }
     }
 
+    fun loadLyricsProviderResults(
+        songId: String,
+        title: String,
+        artist: String = "",
+        duration: Long? = null,
+        album: String? = null,
+        isCustomQuery: Boolean = false,
+    ) {
+        _uiState.value.lyricsProviderSearch?.cancel()
+        val resolvedDuration =
+            if (isCustomQuery) {
+                null
+            } else {
+                duration?.takeIf { it > 0L }
+                    ?: _uiState.value
+                        .takeIf { it.currentSong?.id == songId }
+                        ?.duration
+                        ?.takeIf { it > 0L }
+            }
+        val search =
+            LyricsProviderSearch(viewModelScope, Settings.shared.orderedLyricsProviders) { provider ->
+                lyricsRepository.getProviderResults(
+                    videoId = songId.takeUnless { isCustomQuery && provider != LyricsProvider.USER },
+                    title = title,
+                    artist = artist,
+                    duration = resolvedDuration,
+                    album = album.takeUnless { isCustomQuery },
+                    preferredProviders = listOf(provider),
+                    failOnError = true,
+                )
+            }
+        _uiState.value =
+            _uiState.value.copy(
+                lyricsQueryTitle = title,
+                lyricsQueryArtist = artist,
+                lyricsProviderSearch = search,
+            )
+    }
+
+
+    fun selectLyricsProviderResult(
+        songId: String,
+        result: LyricsProviderResult,
+    ) {
+        lyricsRequestCacheOnly = false
+        val requestId = ++lyricsRequestId
+        val previousFetchJob = lyricsFetchJob
+        val previousRetimeJob = retimeLyricsJob
+        previousFetchJob?.cancel()
+        previousRetimeJob?.cancel()
+        _uiState.value.lyricsProviderSearch?.cancel()
+        _uiState.value =
+            _uiState.value.copy(
+                isLyricsLoading = false,
+                lyricsTranslationProgress = LyricsTranslationProgress(),
+            )
+        lyricsFetchJob =
+            viewModelScope.launch {
+                previousFetchJob?.join()
+                previousRetimeJob?.join()
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                val effectiveResult = lyricsRepository.selectProviderResult(songId, result)
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                val document =
+                    withContext(Dispatchers.Default) {
+                        LyricsUtils.parseMlxDocument(effectiveResult.lyrics)
+                    }
+                val parsed =
+                    document?.lines
+                        ?: withContext(Dispatchers.Default) {
+                            LyricsUtils.parseLyrics(effectiveResult.lyrics)
+                        }
+                val mlxSongwriters = document?.song?.songwriters.orEmpty()
+                val usable = lyricsRepository.withUsableTranslations(songId, parsed)
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                _uiState.value =
+                    _uiState.value.copy(
+                        lyrics = usable,
+                        lyricsAgents = document?.agents ?: emptyMap(),
+                        lyricsSongwriters = mlxSongwriters,
+                        lyricsMeta = document?.meta,
+                        rawLyrics = effectiveResult.lyrics,
+                        rawLyricsProvider = effectiveResult.providerName,
+                        lyricsUserSelected = true,
+                        lyricsProvider = lyricsProviderLabel(effectiveResult.providerName, document),
+                        manualAiTranslationEnabled = false,
+                        mvLyricsRetimed = false,
+                    )
+                if (mlxSongwriters.isEmpty()) {
+                    launch {
+                        val ytWriters = lyricsRepository.getSongwriters(songId)
+                        if (isCurrentLyricsRequest(songId, requestId) && ytWriters.isNotEmpty()) {
+                            _uiState.value = _uiState.value.copy(lyricsSongwriters = ytWriters)
+                        }
+                    }
+                }
+                val enriched = enrichLyrics(songId, parsed, requestId)
+                if (!isCurrentLyricsRequest(songId, requestId)) return@launch
+                if (enriched != usable) {
+                    _uiState.value = _uiState.value.copy(lyrics = enriched)
+                }
+            }
+    }
+
+
     fun refreshEditedLyrics(songId: String) {
         val song = _uiState.value.currentSong?.takeIf { it.id == songId } ?: return
         lyricsRequestKey = null
