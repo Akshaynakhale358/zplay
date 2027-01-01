@@ -228,8 +228,6 @@ import com.metrolist.android.ui.screens.settings.ListenTogetherSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlaybackBenchmarkSettingsScreen
 import com.metrolist.android.ui.screens.settings.PlaylistImportScreen
 import com.metrolist.android.ui.screens.settings.ReleaseNotesSheet
-import com.metrolist.android.ui.screens.settings.StatsDetailScreen
-import com.metrolist.android.ui.screens.settings.StatsScreen
 import com.metrolist.android.ui.screens.settings.StorageSettingsScreen
 import com.metrolist.android.ui.screens.settings.UpdateDetailsScreen
 import com.metrolist.android.ui.screens.settings.UpdatesScreen
@@ -1098,7 +1096,6 @@ fun MetrolistApp(
                             onNavigateToSwitchChannel = {
                                 navigator.navigate(Screen.SwitchChannel)
                             },
-                            onNavigateToStatistics = { navigator.navigate(Screen.Statistics) },
                             onNavigateToIntegrations = { navigator.navigate(Screen.Integrations) },
                             onNavigateToSettings = { navigator.navigate(Screen.Settings) },
                             onLogout = {
@@ -3032,38 +3029,6 @@ fun getEntryProvider(
                 },
                 onNavigateToDownloads = { navigator.navigate(Screen.AutoPlaylist("downloaded")) },
                 onNavigateToArtist = { navigator.navigate(Screen.Artist(it)) },
-            )
-        }
-
-        entry<Screen.Statistics>(metadata = navTabMetadata) {
-            StatsScreen(
-                onNavigateBack = { navigator.goBack() },
-                onOpenAlbum = { navigator.navigateFrom(Screen.Statistics, Screen.Album(it)) },
-                onOpenArtist = { navigator.navigateFrom(Screen.Statistics, Screen.Artist(it)) },
-                onOpenDetail = {
-                    detail,
-                    period,
-                    dateRange,
-                    mode,
-                    ->
-                    navigator.navigate(Screen.StatisticsDetail(detail, period, dateRange, mode))
-                },
-            )
-        }
-
-        entry<Screen.Wrapped>(metadata = navTabMetadata) {
-            AndroidWrappedScreen(onBack = { navigator.goBack() })
-        }
-
-        entry<Screen.StatisticsDetail>(metadata = navTabMetadata) { detail ->
-            StatsDetailScreen(
-                detail = detail.detail,
-                period = detail.period,
-                dateRange = detail.dateRange,
-                mode = detail.mode,
-                onNavigateBack = { navigator.goBack() },
-                onOpenAlbum = { navigator.navigateFrom(detail, Screen.Album(it)) },
-                onOpenArtist = { navigator.navigateFrom(detail, Screen.Artist(it)) },
             )
         }
 
