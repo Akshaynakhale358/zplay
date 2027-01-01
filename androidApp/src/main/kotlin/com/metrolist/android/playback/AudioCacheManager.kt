@@ -10,8 +10,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import android.media.MediaScannerConnection
-import android.net.Uri
-import android.os.Build
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
@@ -19,7 +17,6 @@ import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.media3.common.ParserException
 import androidx.media3.decoder.opus.OpusDecoderException
-import androidx.media3.exoplayer.offline.Download
 import coil3.annotation.ExperimentalCoilApi
 import coil3.decode.BlackholeDecoder
 import coil3.imageLoader
@@ -29,7 +26,6 @@ import com.metrolist.innertubex.extraction.AudioQuality
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.upsertHistorySong
 import com.metrolist.shared.db.withDatabaseTransaction
 import com.metrolist.shared.generated.resources.Res
@@ -49,7 +45,6 @@ import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.hasIntactAudioContainer
-import com.metrolist.shared.playback.importOpusDownload
 import com.metrolist.shared.playback.opus.downloadOrigin
 import com.metrolist.shared.playback.opus.promoteOpusCache
 import com.metrolist.shared.playback.playbackAudioQuality
@@ -57,7 +52,6 @@ import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.storage.audioCacheBudget
-import com.metrolist.shared.storage.indexImportedDownload
 import com.metrolist.shared.youtube.extraction.models.toContentHints
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import com.metrolist.shared.youtube.playback.isPublisherPodcast
@@ -78,9 +72,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toInstant
-import kotlinx.datetime.toLocalDateTime
 import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -935,7 +926,7 @@ class AudioCacheManager(
         }
     }
 
-    fun cacheDirectory(): File = audioDirectory(KIND_CACHE)
+    fun cacheDirectory(): File = audioDirectory()
 
     fun cacheDirectoryLabel(): String = cacheDirectory().absolutePath
 
@@ -969,7 +960,7 @@ class AudioCacheManager(
                     val resolvedMimeType =
                         if (sabrCapture?.copyTo(tempFile) == true) {
                             checkNotNull(resource.sabrBootstrap).mimeType.substringBefore(';')
-                        } else if (copyPlaybackCapture(resource, tempFile, control, onProgress)) {
+                        } else if (copyPlaybackCapture(resource, tempFile)) {
                             resource.mimeType?.substringBefore(';')
                                 ?: resource.sabrBootstrap?.mimeType?.substringBefore(';')
                                 ?: "application/octet-stream"
@@ -1028,7 +1019,7 @@ class AudioCacheManager(
                             song.title,
                             song.artists.joinToString(", ") { it.name },
                             song.album?.name,
-                            artwork = if (isShared()) downloadedArtwork.exportArtwork(song.thumbnail) else null,
+                            artwork = if (isShared()) audioArtwork.exportArtwork(song.thumbnail) else null,
                         ),
                 )
 
@@ -1095,8 +1086,6 @@ class AudioCacheManager(
     private suspend fun copyPlaybackCapture(
         resource: PlaybackResource,
         destination: File,
-        control: AudioDownloadControl?,
-        onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Boolean = DirectPlaybackCache.copyComplete(resource, destination)
 
     private suspend fun publishStoredAudio(
