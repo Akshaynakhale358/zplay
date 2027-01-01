@@ -34,12 +34,9 @@ import com.metrolist.shared.model.PlaylistItem
 import com.metrolist.shared.model.PodcastItem
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
-import com.metrolist.shared.model.albumLibraryKey
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.librarySearchKey
 import com.metrolist.shared.model.parseDisplayCount
-import com.metrolist.shared.model.playlistLibraryKey
-import com.metrolist.shared.model.withDownloadsPlayable
 import com.metrolist.shared.network.isHttpTransportException
 import com.metrolist.shared.playlist.LibraryBookmarkMutations
 import com.metrolist.shared.playlist.LibraryBookmarkSnapshot
@@ -121,26 +118,17 @@ fun shouldRefreshLibrary(
 fun mergeLibraryItems(
     local: List<YTItem>,
     remote: List<YTItem>,
-    downloadedKeys: Set<String> = emptySet(),
 ): List<YTItem> {
     val localByKey = local.associateBy(::libraryItemKey)
     return (remote + local)
         .distinctBy(::libraryItemKey)
-        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]).withDownloadedState(downloadedKeys) }
+        .map { item -> item.withLibraryMetadata(localByKey[libraryItemKey(item)]) }
 }
-
-private fun YTItem.withDownloadedState(downloadedKeys: Set<String>): YTItem =
-    when {
-        this is PlaylistItem && !isDownloaded && "playlist:${id.removePrefix("VL")}" in downloadedKeys -> copy(isDownloaded = true)
-        this is AlbumItem && !isDownloaded && "album:$id" in downloadedKeys -> copy(isDownloaded = true)
-        else -> this
-    }
 
 private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
     when {
         this is SongItem && local is SongItem -> {
             copy(
-                downloadedAt = local.downloadedAt,
                 libraryAddedAt = local.libraryAddedAt ?: libraryAddedAt,
                 libraryUpdatedAt = local.libraryUpdatedAt ?: libraryUpdatedAt,
             )
@@ -158,7 +146,6 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
         this is AlbumItem && local is AlbumItem -> {
             copy(
                 artists = artists.ifEmpty { local.artists },
-                isDownloaded = local.isDownloaded,
                 songCount = local.songCount ?: songCount,
                 duration = local.duration ?: duration,
                 playtime = local.playtime ?: playtime,
@@ -200,13 +187,10 @@ private fun YTItem.withLibraryMetadata(local: YTItem?): YTItem =
 class LibraryViewModel(
     private val scope: CoroutineScope,
     private val database: MusicDatabase? = null,
-    private val downloadedSongIds: Flow<Set<String>>? = null,
     private val repository: YouTubeRepository = GlobalYouTubeRepository.instance,
-    private val downloadedSongDates: Flow<Map<String, Long>>? = null,
     private val syncRetryDelays: List<Duration> = LIBRARY_SYNC_RETRY_DELAYS,
 ) {
     private val _uiState = MutableStateFlow(LibraryUiState(isLoading = database != null))
-    private var downloadedKeys: Set<String> = emptySet()
     val uiState: StateFlow<LibraryUiState> = _uiState.asStateFlow()
     val presentation = LibraryPresentation()
     private val localActive = MutableStateFlow(false)
@@ -217,10 +201,6 @@ class LibraryViewModel(
     private var hasLoadedLocal = false
     private var localItems = emptyMap<LocalLibraryCollection, List<YTItem>>()
     private var localCollectionSongs = emptyList<SongItem>()
-    private var localDownloadedSongs = emptyList<SongItem>()
-    private var localDownloadedAlbums = emptyList<AlbumItem>()
-    private var localDownloadedAlbumSongIds = emptyMap<String, List<String>>()
-    private var localDownloadedPlaylistSongIds = emptyMap<String, List<String>>()
     private var localItemsAccountKey: String? = null
     private var loggedPlaylistCounts: String? = null
     private var localItemsPageId: String? = null
@@ -323,12 +303,6 @@ class LibraryViewModel(
         searchRequest.value = request.copy(revision = request.revision + 1L)
     }
 
-    // Desktop keeps download dates outside Room, so search pages need the same hydration as library rows.
-    private suspend fun List<SongItem>.withDownloadDates(): List<SongItem> {
-        val dates = downloadedSongDates?.first() ?: return this
-        return map { it.copy(downloadedAt = dates[it.id]) }
-    }
-
     fun loadMoreContentMatches() {
         val request = loadedSearchRequest ?: return
         if (!localActive.value || !_contentSearchHasMore.value || searchPageJob?.isActive == true) return
@@ -356,7 +330,6 @@ class LibraryViewModel(
                     database
                         ?.let { hydrateContentMatchedSongs(it, pageIds) }
                         .orEmpty()
-                        .withDownloadDates()
                 if (loadedSearchRequest == request && searchRequest.value == request) {
                     _contentMatchedSongs.value += page
                     _contentSearchHasMore.value = offset + pageIds.size < allIds.size
@@ -444,20 +417,6 @@ class LibraryViewModel(
                             },
                         )
                     }
-            }
-        }
-        downloadedSongIds?.let { flow ->
-            scope.launch {
-                flow.distinctUntilChanged().drop(1).collect {
-                    markLocalDirty(setOf(LocalLibraryCollection.PLAYLISTS, LocalLibraryCollection.ALBUMS, LocalLibraryCollection.SONGS))
-                }
-            }
-        }
-        downloadedSongDates?.let { flow ->
-            scope.launch {
-                flow.distinctUntilChanged().drop(1).collect {
-                    markLocalDirty(setOf(LocalLibraryCollection.SONGS))
-                }
             }
         }
         scope.launch {
@@ -734,7 +693,7 @@ class LibraryViewModel(
                         }
                         database?.let { db ->
                             val savedPlaylists =
-                                loadLocalItems(db, setOf(LocalLibraryCollection.PLAYLISTS), groupDownloads = false)
+                                loadLocalItems(db, setOf(LocalLibraryCollection.PLAYLISTS))
                                     .filterIsInstance<PlaylistItem>()
                             val currentRemotePlaylistIds =
                                 if (canReconcile) {
@@ -828,9 +787,6 @@ class LibraryViewModel(
         val rawAlbums: List<AlbumItem>,
         val artists: List<ArtistItem>,
         val songArtists: List<ArtistItem>,
-        val downloadedSongs: List<SongItem>,
-        val downloadedAlbums: List<AlbumItem>,
-        val downloadedCollectionSongIds: Map<String, List<String>>,
         val playlistCounts: String,
     )
 
@@ -931,7 +887,7 @@ class LibraryViewModel(
                         }
                     val mergedItems =
                         if (accountRemoteItems.isNotEmpty()) {
-                            mergeLibraryItems(local, remote.let(LibraryDeletionTracker::filterDeleted), downloadedKeys)
+                            mergeLibraryItems(local, remote.let(LibraryDeletionTracker::filterDeleted))
                         } else {
                             local
                         }
@@ -980,9 +936,6 @@ class LibraryViewModel(
                                 ArtistFilter.LIBRARY -> songArtists
                             },
                         songArtists = songArtists,
-                        downloadedSongs = localDownloadedSongs,
-                        downloadedAlbums = LibraryDeletionTracker.filterDeleted(localDownloadedAlbums).filterIsInstance<AlbumItem>(),
-                        downloadedCollectionSongIds = localDownloadedAlbumSongIds + localDownloadedPlaylistSongIds,
                         playlistCounts = playlistCounts,
                     )
                 }
@@ -1069,29 +1022,19 @@ class LibraryViewModel(
     internal suspend fun loadLocalItems(
         database: MusicDatabase,
         collections: Set<LocalLibraryCollection> = LocalLibraryCollection.entries.toSet(),
-        groupDownloads: Boolean = true,
     ): List<YTItem> {
         val dao = database.dao()
-        if (LocalLibraryCollection.PLAYLISTS in collections || LocalLibraryCollection.ALBUMS in collections) {
-            downloadedKeys =
-                (
-                    downloadedSongIds?.first()?.let { dao.downloadedCollectionKeys(it.toList()) }
-                        ?: dao.downloadedCollectionKeys()
-                ).first().toSet()
-        }
         val playlists =
             if (LocalLibraryCollection.PLAYLISTS in collections) {
                 val autoPlaylistIds =
                     buildSet {
                         add(PlaylistEntity.LIKED_PLAYLIST_ID)
-                        add(PlaylistEntity.DOWNLOADED_PLAYLIST_ID)
                         if (!Settings.shared.historyPlaylistsEnabled) {
                             add(PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID)
                             add(PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID)
                         }
                     }
                 val storedPlaylists = dao.allPlaylists().first().filterNot { it.id in autoPlaylistIds }
-                if (groupDownloads) localDownloadedPlaylistSongIds = downloadedPlaylistSongs(dao, storedPlaylists)
                 val playlistEntities = storedPlaylists.filter { it.bookmarkedAt != null || it.isLocal }
                 val playlistStats =
                     playlistEntities
@@ -1109,7 +1052,6 @@ class LibraryViewModel(
                     val stats = playlistStats[entity.id]
                     PlaylistItem(
                         id = entity.browseId ?: entity.id,
-                        isDownloaded = "playlist:${entity.browseId ?: entity.id}" in downloadedKeys,
                         title = entity.name,
                         thumbnail = entity.customThumbnailUrl ?: entity.thumbnailUrl,
                         songCount =
@@ -1140,26 +1082,17 @@ class LibraryViewModel(
             }
         val songs =
             if (LocalLibraryCollection.SONGS in collections) {
-                val downloadDates = downloadedSongDates?.first()
-
                 fun Song.toLibrarySongItem(): SongItem {
                     val item = toSongItem()
                     return item.copy(
-                        downloadedAt = if (downloadDates != null) downloadDates[id] else item.downloadedAt,
                         libraryAddedAt = song.inLibrary.toEpochMilliseconds(),
                         libraryUpdatedAt = song.inLibrary.toEpochMilliseconds(),
                     )
                 }
-                val downloads =
-                    (downloadedSongIds?.first()?.let { dao.getSongsByIds(it.toList()) } ?: dao.storedDownloadSongs())
-                        .filterNot { it.song.isEpisode }
-                localDownloadedSongs =
-                    downloads.map { it.toLibrarySongItem() }.withDownloadsPlayable(downloads.mapTo(mutableSetOf(), Song::id))
                 val playlistSongs =
                     database.mapSavedPlaylistSongs(
                         listOf(
                             PlaylistEntity.LIKED_PLAYLIST_ID,
-                            PlaylistEntity.DOWNLOADED_PLAYLIST_ID,
                             PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID,
                             PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID,
                         ),
@@ -1170,7 +1103,6 @@ class LibraryViewModel(
                     (playlistSongs + likes.map { storedLikes[it.id]?.toLibrarySongItem() ?: it })
                         .filterNot { it.isPodcast }
                         .distinctBy(SongItem::id)
-                        .withDownloadDates()
                 dao
                     .songsByCreateDateAsc()
                     .first()
@@ -1224,7 +1156,6 @@ class LibraryViewModel(
             } else {
                 emptyList()
             }
-        if (LocalLibraryCollection.ALBUMS in collections || LocalLibraryCollection.SONGS in collections) loadDownloadedAlbums(dao)
         val podcasts =
             if (LocalLibraryCollection.PODCASTS in collections) {
                 dao.subscribedPodcasts().first().map {
@@ -1244,74 +1175,9 @@ class LibraryViewModel(
         return (playlists + songs + episodes + artists + albums + podcasts).distinctBy(::libraryItemKey)
     }
 
-    private suspend fun downloadedPlaylistSongs(
-        dao: DatabaseDao,
-        playlists: List<PlaylistEntity>,
-    ): Map<String, List<String>> =
-        try {
-            val keysByStoredId = mutableMapOf<String, String>()
-            playlists.groupBy { (it.browseId ?: it.id).removePrefix("VL") }.forEach { (id, rows) ->
-                if (rows.none { "playlist:${it.browseId ?: it.id}" in downloadedKeys }) return@forEach
-                // Older local copies can share a browse ID. Resolve those as the playlist screen does.
-                val stored = rows.singleOrNull() ?: dao.findPlaylistEntity(id) ?: return@forEach
-                keysByStoredId[stored.id] = playlistLibraryKey(id)
-            }
-            dao
-                .playlistMembersByIds(keysByStoredId.keys.toList())
-                .groupBy({ keysByStoredId.getValue(it.playlistId) }, { it.songId })
-        } catch (error: CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            YtLogger.w("Library", "Could not group downloaded playlist songs: ${error::class.simpleName}")
-            emptyMap()
-        }
-
-    private suspend fun loadDownloadedAlbums(dao: DatabaseDao) {
-        val completeIds = downloadedKeys.filter { it.startsWith("album:") }.mapTo(linkedSetOf()) { it.removePrefix("album:") }
-        val completeSongIds = dao.getAlbumSongMapsByIds(completeIds.toList()).groupBy({ it.albumId }, { it.songId })
-        val coveredSongIds = completeSongIds.values.flatten().toSet()
-        // Two or more downloaded tracks of one album collapse into its card even when the album is incomplete.
-        val partialSongs =
-            localDownloadedSongs
-                .filter { it.id !in coveredSongIds }
-                .mapNotNull { song ->
-                    song.album
-                        ?.id
-                        ?.takeIf { it.isNotBlank() && it !in completeIds }
-                        ?.let { it to song }
-                }.groupBy({ it.first }, { it.second })
-                .filterValues { it.size > 1 }
-        val stored = dao.getAlbumsByIds((completeIds + partialSongs.keys).toList()).associateBy { it.album.id }
-        localDownloadedAlbums =
-            completeIds.mapNotNull { stored[it]?.toLibraryAlbumItem() } +
-            partialSongs.mapNotNull { (id, songs) -> stored[id]?.toLibraryAlbumItem() ?: songs.toSongAlbumItem(id) }
-        localDownloadedAlbumSongIds =
-            (completeSongIds + partialSongs.mapValues { (_, songs) -> songs.map(SongItem::id) }).mapKeys { albumLibraryKey(it.key) }
-    }
-
-    private fun List<SongItem>.toSongAlbumItem(id: String): AlbumItem? {
-        val first = minBy { it.libraryAddedAt ?: Long.MAX_VALUE }
-        val title =
-            first.album?.name?.takeIf(String::isNotBlank)
-                ?: firstNotNullOfOrNull { it.album?.name?.takeIf(String::isNotBlank) }
-                ?: return null
-        return AlbumItem(
-            id = id,
-            isDownloaded = "album:$id" in downloadedKeys,
-            title = title,
-            thumbnail = first.thumbnail,
-            artists = first.artists,
-            year = first.year?.toString(),
-            isExplicit = any { it.isExplicit },
-            libraryAddedAt = mapNotNull { it.libraryAddedAt }.minOrNull(),
-            libraryUpdatedAt = mapNotNull { it.libraryUpdatedAt }.maxOrNull(),
-        )
-    }
-
     private fun Album.toLibraryAlbumItem() =
         AlbumItem(
             id = album.id,
-            isDownloaded = "album:${album.id}" in downloadedKeys,
             title = album.title,
             thumbnail = album.thumbnailUrl,
             artists =
@@ -1424,9 +1290,6 @@ class LibraryViewModel(
         val items: List<YTItem> = emptyList(),
         val albums: List<AlbumItem> = emptyList(),
         val artists: List<ArtistItem> = emptyList(),
-        val downloadedSongs: List<SongItem> = emptyList(),
-        val downloadedAlbums: List<AlbumItem> = emptyList(),
-        val downloadedCollectionSongIds: Map<String, List<String>> = emptyMap(),
         val isLoading: Boolean = false,
         val isRefreshing: Boolean = false,
         val error: Boolean = false,
