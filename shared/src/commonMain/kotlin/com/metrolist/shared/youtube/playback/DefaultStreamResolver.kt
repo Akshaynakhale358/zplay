@@ -436,7 +436,11 @@ class DefaultStreamResolver(
         excludedProfiles: Set<String>,
     ): PlaybackResource {
         val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
-        val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
+        val hints =
+            requestedHints.copy(
+                isUploaded = if (uploaded) true else requestedHints.isUploaded,
+                wantVideo = false,
+            )
         if (preferLocal && (!hints.wantVideo || !networkState().connected) && hints.playbackClientOverrideId == null) {
             localAudioSource?.resolve(videoId, sourceSong)?.let { return it }
         }
