@@ -1139,7 +1139,6 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean?,
         playlistPage: PlaylistPage?,
         songsOnly: Boolean,
-        startVideo: Boolean,
         startPlaying: Boolean? = null,
         mixingOrigin: String? = null,
     ) {
