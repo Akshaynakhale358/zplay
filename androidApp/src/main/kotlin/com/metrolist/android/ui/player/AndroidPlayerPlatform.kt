@@ -104,7 +104,7 @@ class AndroidPlayerPlatform(
     private val playerConnection: PlayerConnection,
     private val listenTogetherManager: ListenTogetherManager?,
 ) : PlayerPlatform {
-    override val supportsVideoPlayback = true
+    override val supportsVideoPlayback = false
     override val supportsCasting = true
 
     @Composable
