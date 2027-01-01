@@ -88,7 +88,6 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.strategy.PlaybackClientCatalog
 import com.metrolist.shared.BuildConfig
 import com.metrolist.shared.api.PlaylistPage
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.cast.CAST_TEMPORARY_FILE_PROFILE
 import com.metrolist.shared.cast.CastConnectionStatus
 import com.metrolist.shared.cast.CastDevice
@@ -125,7 +124,6 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.canSwitchToAudioTrack
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.playlistOccurrenceIdentity
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.playback.CACHED_AUDIO_PROFILE_ID
@@ -412,7 +410,6 @@ class MusicService :
     private val streamResolver: StreamResolver by lazy { AndroidPodcastResolver(youtubeResolver, GlobalYouTube.innerTube, getKoin().get()) }
     private val tokenProvider: TokenProvider by inject()
     private val audioCacheManager: AudioCacheManager by inject()
-    private val musicVideoResolver: MusicVideoResolver by inject()
     private val database: MusicDatabase by inject()
     private val playerConnection: PlayerConnection by inject()
     private val widgetManager: MetrolistWidgetManager by inject()
@@ -552,10 +549,9 @@ class MusicService :
 
     val queueChips: StateFlow<List<RadioQueueChip>> get() = queueCoordinator.queueChips
     val playlistPageState: StateFlow<PlaylistPage?> get() = queueCoordinator.playlistPageState
-    private lateinit var videoMode: AndroidVideoModeController
-    val isVideoModeActive: StateFlow<Boolean> get() = videoMode.isVideoModeActive
-    val isVideoModeResolving: StateFlow<Boolean> get() = videoMode.isVideoModeResolving
-    val isVideoViewerVisible: StateFlow<Boolean> get() = videoMode.isVideoViewerVisible
+    val isVideoModeActive: StateFlow<Boolean> = MutableStateFlow(false)
+    val isVideoModeResolving: StateFlow<Boolean> = MutableStateFlow(false)
+    val isVideoViewerVisible: StateFlow<Boolean> = MutableStateFlow(false)
 
     private val castDisconnectSuppression = CastDisconnectSuppression()
     private var streamRecoveryVideoId: String? = null
@@ -726,7 +722,7 @@ class MusicService :
                 this,
                 onPlaybackCommand = ::onPlaybackCommand,
                 onAudioFocusLost = pauseOnMute::cancelResume,
-                isVideoTransitionPending = { ::videoMode.isInitialized && videoMode.isVideoModeResolving.value },
+                isVideoTransitionPending = { false },
                 isCasting = { castManager.state.value.isConnected },
                 sabrPlaybackCache = audioCacheManager.sabrPlaybackCache,
                 carConnected = carConnected,
@@ -752,7 +748,6 @@ class MusicService :
                 player = player,
                 scope = serviceScope,
                 audioCacheManager = audioCacheManager,
-                musicVideoResolver = musicVideoResolver,
                 queue = queueCoordinator,
                 isCasting = { pendingCastHandoffs > 0 || castManager.state.value.status != CastConnectionStatus.DISCONNECTED },
                 mixingPair = { playlistId, from, to ->
@@ -778,17 +773,6 @@ class MusicService :
                 onAdvance = { advanceQueueAfterCurrent() },
             )
         queueCoordinator.transitions = transitions
-        videoMode =
-            AndroidVideoModeController(
-                player = player,
-                scope = serviceScope,
-                musicVideoResolver = musicVideoResolver,
-                streamResolver = streamResolver,
-                fetchPlaybackResource = { song, wantVideo -> fetchPlaybackResource(song, wantVideo).resource },
-                onError = ::showPlaybackErrorToast,
-                hasCachedAudio = audioCacheManager::hasCachedAudio,
-            )
-        player.onPreloadedPlaybackCommitted = videoMode::onPreloadedPlaybackCommitted
         automotiveLibrary = AutomotiveMediaLibrary(this, database, audioCacheManager::cachedSongIds)
         val deviceConnectRoutingControllerId =
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -854,7 +838,6 @@ class MusicService :
             AndroidDeviceConnectPlayback(
                 player = player,
                 queue = queueCoordinator,
-                video = videoMode,
                 transitions = transitions,
                 scrobbleManager = scrobbleManager,
                 history = listeningHistory,
@@ -1867,8 +1850,7 @@ class MusicService :
 
         serviceScope.launch {
             player.currentSong.collectLatest { song ->
-                videoMode.onSongChanged(song)
-                if (Settings.shared.enableDiscordIntegration) syncDiscordState()
+                        if (Settings.shared.enableDiscordIntegration) syncDiscordState()
             }
         }
         serviceScope.launch {
@@ -2192,7 +2174,7 @@ class MusicService :
                 (completedBefore || !player.playbackCompletedAtEof)
         if (freshAudioSession) {
             val resource = player.currentPlaybackResource.value ?: return
-            if (transitions.crossfadeState.value != null || videoMode.isVideoModeResolving.value) return
+            if (transitions.crossfadeState.value != null) return
             transitions.cancelNextTrackPreload()
             val previousSessionId = player.getAudioSessionId()
             val recovered =
@@ -2206,7 +2188,7 @@ class MusicService :
                         playWhenReadyProvider = { player.wantsPlayback },
                         shouldCommit = {
                             isCurrentRecovery() && player.currentPlaybackResource.value === resource &&
-                                transitions.crossfadeState.value == null && !videoMode.isVideoModeResolving.value
+                                transitions.crossfadeState.value == null
                         },
                         recoveryPlaybackInstanceId = failedPlaybackInstanceId,
                         freshAudioSession = true,
@@ -2382,8 +2364,7 @@ class MusicService :
                     seekSource = PlaybackSeekSource("recovery", mapOf("reason" to failure.stage, "category" to failure.category.name)),
                 )
             if (recovered) {
-                videoMode.onQueuePlaybackStarted(song, freshResource.hasVideo, freshResource)
-                PlaybackEventLog.info(
+                        PlaybackEventLog.info(
                     kind = PlaybackEventKind.RECOVERY,
                     message = "Android playback recovered.",
                     videoId = videoId,
@@ -2538,7 +2519,6 @@ class MusicService :
         transitions.cancelAndroidCrossfade()
         transitions.cancelNextTrackPreload()
         val remoteState = castManager.state.value.takeIf { it.isConnected }
-        videoMode.clearVideoMode(resetViewerPreference = false)
         val sessionId = queueCoordinator.queueSessionId
 
         fun isCurrentRequest(
@@ -3913,12 +3893,6 @@ class MusicService :
 
     private suspend fun advanceQueueAfterCurrent(completedPlaybackInstanceId: Long? = null) =
         queueCoordinator.advanceQueueAfterCurrent(completedPlaybackInstanceId)
-
-    fun toggleVideoMode() = videoMode.toggleVideoMode()
-
-    fun setVideoMode(wantVideo: Boolean) = videoMode.setVideoMode(wantVideo)
-
-    fun changeMusicVideoResolution(quality: MusicVideoQuality) = videoMode.changeMusicVideoResolution(quality)
 
     private suspend fun <T> withQueueLoading(
         isPlaybackLoading: Boolean = false,
