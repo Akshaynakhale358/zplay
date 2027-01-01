@@ -19,7 +19,6 @@ import com.metrolist.shared.api.artwork.animatedArtworkSource
 import com.metrolist.shared.api.artwork.animatedCoverCacheQuality
 import com.metrolist.shared.api.artwork.selectAnimatedCoverUrl
 import com.metrolist.shared.settings.Settings
-import com.metrolist.shared.viewmodels.PlayerViewModel.MusicVideoCanvas
 import com.metrolist.shared.viewmodels.PlayerViewModel.SongUiModel
 import kotlinx.coroutines.delay
 
@@ -29,7 +28,6 @@ internal data class CanvasLayer(
     val songId: String,
     val url: String,
     val cacheKey: String?,
-    val video: MusicVideoCanvas?,
     val source: CanvasContentSource,
     val tall: Boolean = false,
 ) {
@@ -98,7 +96,7 @@ internal class CanvasLayers {
         val url =
             selectAnimatedCoverUrl(
                 canvasUrl = song.spotifyAnimatedCoverUrl,
-                musicVideoUrl = song.musicVideoCanvas?.url,
+                musicVideoUrl = null,
                 animatedCoverUrl = appleUrl,
                 canvasState = song.canvasState,
                 pendingSources = song.pendingCanvasSources,
@@ -108,13 +106,8 @@ internal class CanvasLayers {
                 contentOrder = CanvasContentSource.parseOrder(Settings.shared.canvasContentOrder),
                 enabledSources = CanvasContentSource.parseEnabled(Settings.shared.canvasEnabledSources),
             ) ?: return null
-        val video = song.musicVideoCanvas?.takeIf { it.url == url }
         val cacheKey =
             when (url) {
-                video?.url -> {
-                    video.cacheKey
-                }
-
                 song.spotifyAnimatedCoverUrl -> {
                     platform.canvasCacheKey(song.id, CanvasContentSource.SPOTIFY_CANVAS, "")
                 }
@@ -127,8 +120,8 @@ internal class CanvasLayers {
                     )
                 }
             }
-        val source = animatedArtworkSource(url, song.spotifyAnimatedCoverUrl, song.musicVideoCanvas?.url)
-        return CanvasLayer(song.id, url, cacheKey, video, source, tall = url == song.appleMusicTallAnimatedCoverUrl)
+        val source = animatedArtworkSource(url, song.spotifyAnimatedCoverUrl, null)
+        return CanvasLayer(song.id, url, cacheKey, source, tall = url == song.appleMusicTallAnimatedCoverUrl)
     }
 
     @Composable
@@ -161,16 +154,12 @@ internal class CanvasLayers {
                     AnimatedCoverVideo(
                         url = layer.url,
                         cacheKey = layer.cacheKey,
-                        videoBytes = layer.video?.videoBytes,
-                        clips = layer.video?.clips.orEmpty(),
+                        videoBytes = null,
+                        clips = emptyList(),
                         // Apple Music covers have no encoded bars, only dark art that looks like them.
                         cropLetterbox = layer.source != CanvasContentSource.APPLE_MUSIC,
-                        playbackResource = layer.video?.resource,
-                        headers =
-                            layer.video
-                                ?.resource
-                                ?.headers
-                                .orEmpty(),
+                        playbackResource = null,
+                        headers = emptyMap(),
                         playing = playing,
                         onFrame = if (layer.key == current?.key) onFrame else null,
                         onReadyChanged = {
