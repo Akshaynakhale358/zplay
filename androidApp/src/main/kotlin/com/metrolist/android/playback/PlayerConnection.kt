@@ -352,9 +352,6 @@ class PlayerConnection(
     private val _castState = MutableStateFlow(CastState())
     override val castState: StateFlow<CastState> = _castState.asStateFlow()
 
-    val videoPlayer: Player?
-        get() = musicService?.media3Player
-
     val audioSessionId: Int
         get() = musicService?.player?.getAudioSessionId() ?: 0
 

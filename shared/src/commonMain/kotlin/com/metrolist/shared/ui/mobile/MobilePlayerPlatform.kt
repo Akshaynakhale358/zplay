@@ -124,7 +124,7 @@ internal class MobilePlayerPlatform(
         showControls: Boolean,
         onFullscreenClick: (() -> Unit)?,
         showPlaceholder: Boolean,
-    ) = MobileMusicVideoSurface(modifier, cornerRadius, fillContainer, showControls, onFullscreenClick)
+    ) = Unit
 
     @Composable
     override fun AnimatedCoverVideo(

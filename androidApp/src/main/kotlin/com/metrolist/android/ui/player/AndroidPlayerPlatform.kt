@@ -241,21 +241,7 @@ class AndroidPlayerPlatform(
         showControls: Boolean,
         onFullscreenClick: (() -> Unit)?,
         showPlaceholder: Boolean,
-    ) {
-        val isConnected by playerConnection.isConnected.collectAsState()
-        val song by playerConnection.currentSong.collectAsState()
-        MusicVideoSurface(
-            player = if (isConnected) playerConnection.videoPlayer else null,
-            artworkUrl = song?.previewThumbnailUrl,
-            modifier = modifier,
-            cornerRadius = cornerRadius,
-            fillContainer = fillContainer,
-            cropVideoToFill = false,
-            showControls = showControls,
-            showPlaceholder = showPlaceholder,
-            onFullscreenClick = onFullscreenClick,
-        )
-    }
+    ) = Unit
 
     override fun canvasCacheKey(
         songId: String,
