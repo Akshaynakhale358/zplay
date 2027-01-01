@@ -272,8 +272,6 @@ internal class MobilePlayerPlatform(
                         },
                     onStartRadio = { viewModel.startRadio(song) },
                     onAddToPlaylist = { onAddToPlaylist(listOf(song)) },
-                    downloadState = null,
-                    onDownload = null,
                     onGoToArtist = onNavigateToArtist,
                     onGoToAlbum = song.album?.id?.let { albumId -> { onNavigateToAlbum(albumId) } },
                     onShare = viewModel::shareSong,
@@ -490,8 +488,6 @@ internal class MobilePlayerPlatform(
                     onAltShare = onAltShare,
                     onPlayNext = onPlayNext,
                     onAddToQueue = onAddToQueue,
-                    downloadState = null,
-                    onDownload = null,
                     onShowDetails = {
                         scope.launch { if (menuSheetState.hide()) showDetails = true }
                     },
