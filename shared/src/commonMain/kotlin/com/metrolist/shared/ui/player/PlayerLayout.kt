@@ -395,9 +395,6 @@ internal fun TabletPlayerContent(
                                         },
                                     )
                                 }
-                                }
-                                // Keep the video switch centered when the queue is beside the player.
-                                if (compactWidth) Spacer(Modifier.weight(1f))
                                 if (compactWidth) Spacer(Modifier.weight(1f))
                                 if (showCastButton) {
                                     LandscapePlayerCastButton(
