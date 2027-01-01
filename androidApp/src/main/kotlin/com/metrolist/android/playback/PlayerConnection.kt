@@ -49,6 +49,7 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.queuePlaylist
 import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
+import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -1948,20 +1949,11 @@ class PlayerConnection(
 
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
 
-    override fun changeMusicVideoResolution(quality: MusicVideoQuality) {
-        if (deferUntilConnected { changeMusicVideoResolution(quality) }) return
-        musicService?.changeMusicVideoResolution(quality)
-    }
+    override fun changeMusicVideoResolution(quality: MusicVideoQuality) = Unit
 
-    override fun toggleVideoMode() {
-        if (deferUntilConnected { toggleVideoMode() }) return
-        musicService?.toggleVideoMode()
-    }
+    override fun toggleVideoMode() = Unit
 
-    override fun setVideoMode(wantVideo: Boolean) {
-        if (deferUntilConnected { setVideoMode(wantVideo) }) return
-        musicService?.setVideoMode(wantVideo)
-    }
+    override fun setVideoMode(wantVideo: Boolean) = Unit
 
     fun stop() {
         val generation = reserveExplicitPlaybackGeneration()
