@@ -52,7 +52,6 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.imageLoader
 import com.metrolist.android.R
 import com.metrolist.android.playback.AudioCacheManager
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.player.CanvasCache
 import com.metrolist.android.utils.calculateDirectorySize
 import com.metrolist.android.utils.launchSafely
@@ -63,9 +62,6 @@ import com.metrolist.shared.generated.resources.animated_artwork_cache
 import com.metrolist.shared.generated.resources.cache_size_warning_message
 import com.metrolist.shared.generated.resources.cache_size_warning_title
 import com.metrolist.shared.generated.resources.calculating
-import com.metrolist.shared.generated.resources.change_folder
-import com.metrolist.shared.generated.resources.clear_all_downloads
-import com.metrolist.shared.generated.resources.clear_all_downloads_dialog
 import com.metrolist.shared.generated.resources.clear_animated_artwork_cache
 import com.metrolist.shared.generated.resources.clear_animated_artwork_cache_dialog
 import com.metrolist.shared.generated.resources.clear_image_cache
@@ -75,24 +71,15 @@ import com.metrolist.shared.generated.resources.clear_song_cache_dialog
 import com.metrolist.shared.generated.resources.close
 import com.metrolist.shared.generated.resources.continue_action
 import com.metrolist.shared.generated.resources.disable
-import com.metrolist.shared.generated.resources.download_folder_access_failed
-import com.metrolist.shared.generated.resources.download_location
-import com.metrolist.shared.generated.resources.download_migration_failed
-import com.metrolist.shared.generated.resources.downloaded_songs
-import com.metrolist.shared.generated.resources.downloads
 import com.metrolist.shared.generated.resources.error_title
 import com.metrolist.shared.generated.resources.error_unknown
 import com.metrolist.shared.generated.resources.image_cache
-import com.metrolist.shared.generated.resources.import_opus_downloads
-import com.metrolist.shared.generated.resources.import_opus_downloads_desc
-import com.metrolist.shared.generated.resources.import_opus_downloads_result
 import com.metrolist.shared.generated.resources.library_offline_songs
 import com.metrolist.shared.generated.resources.max_animated_artwork_cache_size
 import com.metrolist.shared.generated.resources.max_image_cache_size
 import com.metrolist.shared.generated.resources.max_song_cache_size
 import com.metrolist.shared.generated.resources.ok
 import com.metrolist.shared.generated.resources.retry
-import com.metrolist.shared.generated.resources.settings_download_folder_summary
 import com.metrolist.shared.generated.resources.song_cache
 import com.metrolist.shared.generated.resources.song_cache_directory
 import com.metrolist.shared.generated.resources.song_cache_location
@@ -109,7 +96,6 @@ import com.metrolist.shared.storage.ResizableImageDiskCache
 import com.metrolist.shared.storage.SongCacheLimitsMb
 import com.metrolist.shared.storage.cacheAllocationBytes
 import com.metrolist.shared.storage.imageCacheLimitOptions
-import com.metrolist.shared.storage.importDownloads
 import com.metrolist.shared.storage.songCacheLimitIndex
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.PopupVisibility
@@ -125,7 +111,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.jetbrains.compose.resources.getString
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
@@ -143,7 +128,6 @@ fun StorageSettingsScreen(
     onNavigateBack: () -> Unit,
 ) {
     val formatFileSize = rememberFileSizeFormatter()
-    var importResult by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     var showCacheDirectory by remember { mutableStateOf(false) }
     val coroutineScope = rememberCoroutineScope()
@@ -162,9 +146,6 @@ fun StorageSettingsScreen(
     var cacheWarningType by remember { mutableStateOf("") }
     var cacheWarningUsage by remember { mutableLongStateOf(0L) }
     var onCacheWarningConfirm by remember { mutableStateOf<suspend () -> Unit>({}) }
-    var migrationFailed by remember { mutableStateOf(false) }
-    var folderAccessFailed by remember { mutableStateOf(false) }
-    var migrationInProgress by remember { mutableStateOf(false) }
     var storageOperationFailed by remember { mutableStateOf(false) }
     var activeStorageOperations by remember { mutableIntStateOf(0) }
 
@@ -184,64 +165,15 @@ fun StorageSettingsScreen(
     val coilDir = remember { context.cacheDir.resolve("coil") }
     val imageLoader = context.imageLoader
     var audioCacheLocation by remember { mutableStateOf(Settings.shared.audioCacheLocation) }
-    var downloadLocation by remember { mutableStateOf(Settings.shared.downloadLocation) }
 
-    var deviceCapacity by remember { mutableLongStateOf(0L) }
     var songCacheSize by remember { mutableLongStateOf(0L) }
     var imageCacheSize by remember { mutableLongStateOf(0L) }
     var isCalculatingSizes by remember { mutableStateOf(true) }
-    var downloadSize by remember { mutableLongStateOf(0L) }
     var animatedCoverCacheSize by remember { mutableLongStateOf(0L) }
     var maxSongCacheSize by remember { mutableIntStateOf(Settings.shared.maxSongCacheSize) }
     var maxImageCacheSize by remember { mutableIntStateOf(Settings.shared.maxImageCacheSize) }
     var maxAnimatedCoverCacheSize by remember { mutableIntStateOf(Settings.shared.animatedArtworkCacheSize) }
     var cacheLimitRequestId by remember { mutableIntStateOf(0) }
-
-    val selectDownloadLocation: (String) -> Unit = { location ->
-        Settings.shared.downloadLocation = location
-        downloadLocation = location
-        migrationFailed = false
-        migrationInProgress = true
-        coroutineScope.launch {
-            runCatching { audioCacheManager.migrateDownloadsToConfiguredLocation() }
-                .onFailure {
-                    if (it is CancellationException) throw it
-                    migrationFailed = true
-                    Timber.w(it, "Failed to migrate downloads")
-                }
-            migrationInProgress = false
-            downloadSize = audioCacheManager.getDownloadSizeBytes()
-        }
-    }
-    val importPicker =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { files ->
-            if (files.isNotEmpty()) {
-                launchStorageOperation {
-                    val count = importDownloads(files, audioCacheManager::importDownload)
-                    importResult = getString(Res.string.import_opus_downloads_result, count, files.size)
-                    downloadSize = audioCacheManager.getDownloadSizeBytes()
-                }
-            }
-        }
-    val legacyStoragePermissionLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) selectDownloadLocation(AudioCacheManager.LOCATION_SHARED_MEDIA)
-        }
-    val customFolderPickerLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
-            if (uri != null) {
-                try {
-                    val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-                    context.contentResolver.takePersistableUriPermission(uri, flags)
-                } catch (e: Exception) {
-                    Timber.w(e, "Failed to take persistable URI permission")
-                    folderAccessFailed = true
-                    return@rememberLauncherForActivityResult
-                }
-                Settings.shared.customDownloadPath = uri.toString()
-                selectDownloadLocation(AudioCacheManager.LOCATION_CUSTOM)
-            }
-        }
 
     val songCacheSizeText =
         if (isCalculatingSizes) {
@@ -255,20 +187,6 @@ fun StorageSettingsScreen(
         } else {
             formatFileSize(imageCacheSize)
         }
-    val downloadSizeText =
-        if (isCalculatingSizes) {
-            stringResource(Res.string.calculating)
-        } else {
-            formatFileSize(downloadSize)
-        }
-
-    val downloadProgress =
-        if (deviceCapacity > 0) {
-            (downloadSize.toFloat() / deviceCapacity).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-
     val songCacheProgress by animateFloatAsState(
         targetValue =
             if (maxSongCacheSize > 0 && songCacheSize > 0) {
@@ -321,18 +239,7 @@ fun StorageSettingsScreen(
     val refreshStorageSizes: suspend () -> Unit = {
         isCalculatingSizes = true
         try {
-            deviceCapacity =
-                withContext(Dispatchers.IO) {
-                    if (Settings.shared.downloadLocation ==
-                        AudioCacheManager.LOCATION_CUSTOM
-                    ) {
-                        0L
-                    } else {
-                        audioCacheManager.downloadDirectory().totalSpace
-                    }
-                }
             songCacheSize = readSongCacheSize()
-            downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
             imageCacheSize = readImageCacheSize()
             animatedCoverCacheSize = readAnimatedCoverCacheSize()
         } finally {
@@ -516,29 +423,6 @@ fun StorageSettingsScreen(
         )
     }
 
-    PopupVisibility(visible = migrationFailed || folderAccessFailed) {
-        StorageConfirmationDialog(
-            title = stringResource(Res.string.error_title),
-            message =
-                stringResource(
-                    if (folderAccessFailed) Res.string.download_folder_access_failed else Res.string.download_migration_failed,
-                ),
-            onDismiss = {
-                migrationFailed = false
-                folderAccessFailed = false
-            },
-            onConfirm = {
-                if (folderAccessFailed) {
-                    folderAccessFailed = false
-                    customFolderPickerLauncher.launchSafely(context, null)
-                } else if (!migrationInProgress) {
-                    selectDownloadLocation(Settings.shared.downloadLocation)
-                }
-            },
-            confirmLabel = stringResource(Res.string.retry),
-        )
-    }
-
     PopupVisibility(visible = storageOperationFailed) {
         StorageConfirmationDialog(
             title = stringResource(Res.string.error_title),
@@ -567,7 +451,7 @@ fun StorageSettingsScreen(
         title = stringResource(Res.string.storage),
         onNavigateBack = onNavigateBack,
     ) {
-        if (activeStorageOperations > 0 || migrationInProgress) {
+        if (activeStorageOperations > 0) {
             LinearWavyProgressIndicator(Modifier.fillMaxWidth())
         }
         Column(
