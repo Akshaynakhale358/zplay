@@ -2,7 +2,6 @@ package com.metrolist.android.ui.menu
 
 import androidx.compose.runtime.Composable
 import com.metrolist.shared.model.PodcastItem
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.podcastMediaMenuModel
 
@@ -16,7 +15,6 @@ fun PodcastMenu(
     onShare: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
     onRemoveFromLibrary: (() -> Unit)? = null,
 ) {
     val pin = rememberSpeedDialToggle(podcast)
