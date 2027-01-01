@@ -1001,6 +1001,57 @@ internal fun LandscapePlayerContent(
             }
         }
 
+        // Title, artist and compact transport shown over the cover beside fullscreen lyrics.
+        val overlayNowPlaying: @Composable (Modifier) -> Unit = { modifier ->
+            Column(modifier) {
+                Text(
+                    text = currentSong?.title ?: stringResource(Res.string.unknown),
+                    style = if (compactHeight) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier =
+                        Modifier.clickable(enabled = currentSong?.albumId != null) {
+                            currentSong?.albumId?.let(onNavigateToAlbum)
+                        },
+                )
+                PlayerArtistLine(
+                    artists = currentSong?.artists,
+                    isExplicit = currentSong?.isExplicit == true,
+                    onNavigateToArtist = onNavigateToArtist,
+                    iterations = if (LocalPlayerContentActive.current) 1 else 0,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.clip(RoundedCornerShape(10.dp)).padding(vertical = 2.dp),
+                )
+                if (!isListenTogetherGuest && controlsVisible) {
+                    Spacer(Modifier.height(8.dp))
+                    PlayerPrimaryControls(
+                        isPlaying = isPlaying,
+                        isLoading = isPlaybackLoading && LocalPlayerContentActive.current,
+                        playText = stringResource(Res.string.play),
+                        pauseText = stringResource(Res.string.pause),
+                        onSkipPrevious = {
+                            hapticManager.perform(HapticEvent.PRESS)
+                            viewModel.previous()
+                        },
+                        onTogglePlay = viewModel::togglePlayPause,
+                        onSkipNext = {
+                            hapticManager.perform(HapticEvent.PRESS)
+                            viewModel.next()
+                        },
+                        onLongSkipPrevious = viewModel::previousTrack,
+                        onLongSkipNext = viewModel::nextTrack,
+                        showLabels = false,
+                        sideButtonContainerColor = Color.Transparent,
+                        sideButtonContentColor = Color.White,
+                        useRoundedRect = Settings.shared.useRoundedRectPlayButton,
+                        buttonHeight = 40.dp,
+                        modifier = Modifier.width(LandscapeOverlayTransportWidth),
+                    )
+                }
+            }
+        }
         Row(
             modifier =
                 Modifier
