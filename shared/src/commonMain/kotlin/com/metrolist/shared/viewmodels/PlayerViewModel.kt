@@ -221,7 +221,6 @@ class PlayerViewModel(
 
     /** The song whose canvas lookups ran while its canvas was hidden, which skips the canvas sources. */
     private var skippedCanvasSongId: String? = null
-    private var counterpartFetchJob: Job? = null
     private var albumFetchJob: Job? = null
     private var retimeLyricsJob: Job? = null
     private var lyricsOffsetSaveJob: Job? = null
