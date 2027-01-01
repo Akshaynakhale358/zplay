@@ -1267,7 +1267,6 @@ fun PlayerScreen(
         }
     }
 
-    val isVideoViewerVisible = false
     val isListenTogetherGuest = platform.isListenTogetherGuest()
     val castState by playerConnection?.castState?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible) {
         it.copy(positionMs = 0L)

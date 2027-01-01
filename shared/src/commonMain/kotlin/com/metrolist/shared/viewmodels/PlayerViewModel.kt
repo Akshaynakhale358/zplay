@@ -445,7 +445,7 @@ class PlayerViewModel(
                         Settings.shared.isCanvasEnabled,
                         Settings.shared.showsAnimatedCovers,
                         Settings.shared.canvasEnabledSources,
-                                                Settings.shared.youtubeCanvasQuality,
+                        Settings.shared.youtubeCanvasQuality,
                         Settings.shared.animatedCoverResolution,
                         Settings.shared.playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN,
                         Settings.shared.disableAnimatedArtworkOnMobileData,
@@ -546,7 +546,7 @@ class PlayerViewModel(
                     Settings.shared.animatedCoverResolution,
                     Settings.shared.playerThumbnailStyle == PlayerThumbnailStyle.FULLSCREEN,
                     Settings.shared.canvasEnabledSources,
-                                        Settings.shared.disableAnimatedArtworkOnMobileData,
+                    Settings.shared.disableAnimatedArtworkOnMobileData,
                 )
             },
             PlaybackNetworkStateStore.state,
