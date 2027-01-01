@@ -6,13 +6,11 @@
 package com.metrolist.android.playback
 
 import android.annotation.SuppressLint
-import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteFullException
 import android.media.MediaScannerConnection
 import android.os.Environment
 import android.provider.DocumentsContract
-import android.provider.MediaStore
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import androidx.media3.common.ParserException
@@ -39,14 +37,11 @@ import com.metrolist.shared.playback.PlaybackPreCache
 import com.metrolist.shared.playback.automix.AutomixCache
 import com.metrolist.shared.playback.automix.automixCanDownload
 import com.metrolist.shared.playback.automix.automixDownloadPermission
-import com.metrolist.shared.playback.canReuseCachedAudio
 import com.metrolist.shared.playback.downloadSabrAudio
 import com.metrolist.shared.playback.ffmpeg.DirectPlaybackCache
 import com.metrolist.shared.playback.ffmpeg.SabrInputStream
 import com.metrolist.shared.playback.findPlaybackHttpStatusCode
 import com.metrolist.shared.playback.hasIntactAudioContainer
-import com.metrolist.shared.playback.opus.downloadOrigin
-import com.metrolist.shared.playback.opus.promoteOpusCache
 import com.metrolist.shared.playback.playbackAudioQuality
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
@@ -76,8 +71,6 @@ import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import okio.buffer
-import okio.source
 import org.jetbrains.compose.resources.getString
 import timber.log.Timber
 import java.io.File
@@ -746,7 +739,7 @@ class AudioCacheManager(
             storageLock.all {
                 sweepInternalAudio()
             }
-            // Fail the audit so the next startup retries the remaining legacy downloads.
+            // Fail the audit so the next startup retries the remaining legacy cache import.
             legacyImportFailure?.let { throw it }
         }
 
@@ -849,7 +842,7 @@ class AudioCacheManager(
 
     internal fun needsLegacyAudioImport(): Boolean =
         !File(context.filesDir, LEGACY_IMPORT_COMPLETE).exists() &&
-            listOf(LEGACY_DOWNLOAD_DIRECTORY, LEGACY_PLAYER_DIRECTORY).any { File(context.filesDir, it).isDirectory }
+            listOf(LEGACY_CACHE_DIRECTORY, LEGACY_PLAYER_DIRECTORY).any { File(context.filesDir, it).isDirectory }
 
     // Index spans in place so recovery needs no second copy and never opens a destructive SimpleCache.
     internal suspend fun importLegacyCache(
@@ -1547,26 +1540,6 @@ class AudioCacheManager(
     companion object {
         const val LOCATION_INTERNAL = "INTERNAL"
         const val LOCATION_SHARED_MEDIA = "SHARED_MEDIA"
-
-        fun formatDocumentTreeUriLabel(
-            uriString: String,
-            primaryStorageLabel: String,
-        ): String =
-            runCatching {
-                val uri = uriString.toUri()
-                val docId = DocumentsContract.getTreeDocumentId(uri)
-                if (docId.startsWith("primary:")) {
-                    val relativePath = docId.removePrefix("primary:")
-                    if (relativePath.isBlank()) primaryStorageLabel else relativePath
-                } else if (docId.contains(":")) {
-                    val parts = docId.split(":", limit = 2)
-                    val volume = parts.getOrNull(0) ?: ""
-                    val path = parts.getOrNull(1) ?: ""
-                    if (path.isNotBlank()) "$volume/$path" else volume
-                } else {
-                    docId
-                }
-            }.getOrDefault(uriString)
 
         private const val DOWNLOAD_BUFFER_BYTES = 64 * 1024
         private const val MIN_RANGE_CHUNK_BYTES = 1024 * 1024L
