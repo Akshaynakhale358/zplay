@@ -478,16 +478,15 @@ internal class AndroidQueueTransitions(
                 ?.takeIf { it.id == trigger.nextVideoId } ?: return
         if (SoundProof.matches(nextSong)) return
         val sourceSong = SongMetadataState.apply(nextSong)
-        val wantNextVideo = false
-        val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, nextSong.id, wantNextVideo)
+        val attempt = NextTrackPreloadAttempt(trigger.currentPlaybackInstanceId, nextSong.id)
         if (nextTrackPreloadAttempt == attempt) return
         cancelNextTrackPreload(resetAttempt = false)
         nextTrackPreloadAttempt = attempt
         nextTrackPreloadJob =
             scope.launch {
                 var attempts = 0
-                while (isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong, wantNextVideo)) {
-                    if (prepareNextTrack(sessionId, trigger, currentVideoId, nextSong, sourceSong, wantNextVideo, attempt)) return@launch
+                while (isCurrentPreloadTarget(sessionId, trigger, currentVideoId, nextSong)) {
+                    if (prepareNextTrack(sessionId, trigger, currentVideoId, nextSong, sourceSong, attempt)) return@launch
                     if (++attempts == NEXT_TRACK_PRELOAD_MAX_ATTEMPTS) return@launch
                     delay(NEXT_TRACK_PRELOAD_RETRY_DELAY_MS.milliseconds)
                     PlaybackNetworkStateStore.state.first { it.connected }
@@ -505,7 +504,6 @@ internal class AndroidQueueTransitions(
         currentVideoId: String,
         nextSong: SongItem,
         sourceSong: SongItem,
-        wantNextVideo: Boolean,
         attempt: NextTrackPreloadAttempt,
     ): Boolean {
         val preloadAudioQuality = Settings.shared.audioQuality
@@ -554,7 +552,7 @@ internal class AndroidQueueTransitions(
         nextTrackPreloadSourceSong = sourceSong
         nextTrackPreloadExpectedInstanceId = trigger.currentPlaybackInstanceId
         nextTrackPreloadAudioQuality = preloadAudioQuality.takeIf { it == Settings.shared.audioQuality }
-        if (wantNextVideo || playbackPositionMs != 0L || !isMixing(player.currentSong.value, nextSong)) return true
+        if (playbackPositionMs != 0L || !isMixing(player.currentSong.value, nextSong)) return true
         val origin = queue.mixingOrigin ?: return true
         val from = player.songQueue.value.getOrNull(player.currentMediaItemIndex.value) ?: return true
         // Never apply playlist edits or beat times to a different recording.
@@ -1066,13 +1064,7 @@ internal class AndroidQueueTransitions(
     private fun isPreloadedPlaybackModeCurrent(): Boolean {
         val sourceSong = nextTrackPreloadSourceSong ?: return false
         if (SoundProof.matches(sourceSong) || nextTrackPreloadSong?.let { SoundProof.matches(it) } == true) return false
-        val attempt = nextTrackPreloadAttempt ?: return false
-        return isQueuePlaybackModeCurrent(
-            song = sourceSong,
-            requestedWantVideo = false,
-            currentVideoViewerVisible = false,
-            videoPlaybackEnabled = false,
-        )
+        nextTrackPreloadAttempt != null
     }
 
     private fun preloadedQueueSongForPromotion(): SongItem? {
@@ -1091,7 +1083,6 @@ internal class AndroidQueueTransitions(
         trigger: NextTrackPreloadTrigger,
         currentVideoId: String,
         nextSong: SongItem,
-        wantVideo: Boolean,
     ): Boolean =
         !AndroidDeviceConnect.manager.remote.isFollowing &&
             !AndroidListenTogetherManager.isGuestPlaybackLocked &&
@@ -1101,8 +1092,7 @@ internal class AndroidQueueTransitions(
             player.currentPlaybackResource.value?.videoId == currentVideoId &&
             player.songQueue.value
                 .getOrNull(player.currentMediaItemIndex.value + 1)
-                ?.id == nextSong.id &&
-            !wantVideo
+                ?.id == nextSong.id
 
     private class ArmedAutomix(
         val token: AndroidPlaybackPlayer.PlaybackPreloadToken,
@@ -1114,7 +1104,6 @@ internal class AndroidQueueTransitions(
     internal data class NextTrackPreloadAttempt(
         val currentPlaybackInstanceId: Long,
         val nextVideoId: String,
-        val wantVideo: Boolean,
     )
 }
 
