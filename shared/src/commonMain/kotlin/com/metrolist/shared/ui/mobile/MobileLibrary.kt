@@ -56,7 +56,6 @@ import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.collectionPlayCounts
 import com.metrolist.shared.db.entities.CachedAudioEntity
 import com.metrolist.shared.db.entities.KIND_CACHE
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.toSongItem
 import com.metrolist.shared.db.mostPlayedHistorySongs
 import com.metrolist.shared.db.refreshHistoryPlaylist
@@ -109,12 +108,10 @@ import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
 import com.metrolist.shared.state.SongUploadQueue
-import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.UploadQueuePanel
 import com.metrolist.shared.ui.components.AddSongSheetContent
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.CollectionFilterBar
-import com.metrolist.shared.ui.components.DownloadPlaylistFilterBar
 import com.metrolist.shared.ui.components.DropdownMenuPopup
 import com.metrolist.shared.ui.components.LibraryItemContainer
 import com.metrolist.shared.ui.components.LoadingScreen
@@ -129,7 +126,6 @@ import com.metrolist.shared.ui.components.SongSelectionControls
 import com.metrolist.shared.ui.components.SongSwipeActions
 import com.metrolist.shared.ui.components.TopPlaylistOrderControls
 import com.metrolist.shared.ui.components.libraryCover
-import com.metrolist.shared.ui.components.rememberDownloadPlaylistFilter
 import com.metrolist.shared.ui.components.rememberScrollingFabState
 import com.metrolist.shared.ui.components.topPlaylistOrderControlsText
 import com.metrolist.shared.ui.icons.MetrolistIcons
@@ -415,8 +411,6 @@ internal fun MobileSongCollectionScreen(
     onMoreOptions: (PlaylistItem) -> Unit,
     onSongMenu: (SongItem, (() -> Unit)?, String?) -> Unit,
     onUploadSongs: (String) -> Unit,
-    onDownload: (List<SongItem>) -> Unit,
-    onRemoveDownloads: (List<String>) -> Unit,
     onAddToPlaylist: (List<SongItem>) -> Unit,
     onSwipeFeedback: (String) -> Unit,
     onSongSwipeFeedback: (String) -> Unit,
@@ -425,12 +419,10 @@ internal fun MobileSongCollectionScreen(
 ) {
     val scope = rememberCoroutineScope()
     var showAddSong by remember(localPlaylistId) { mutableStateOf(false) }
-    val downloadFilter = if (localPlaylistId == null && type == "downloaded") rememberDownloadPlaylistFilter(database) else null
-    val downloadFilterState = downloadFilter?.state?.collectAsState()?.value
     val storedPlaylist by remember(database, localPlaylistId) {
         localPlaylistId?.let { database.dao().playlist(it) } ?: flowOf(null)
     }.collectAsState(null)
-    val isStoredCollection = localPlaylistId == null && type in setOf("downloaded", "cached")
+    val isStoredCollection = localPlaylistId == null && type == "cached"
     val uploaded = localPlaylistId == null && type == "uploaded"
     val uploadAction = if (uploaded) rememberUploadAction({ onSwipeFeedback(it) }) { onUploadSongs(it) } else null
     val showUploads = uploaded && SongUploadQueue.visible.collectAsState(false).value
@@ -444,13 +436,11 @@ internal fun MobileSongCollectionScreen(
     var collectionQuery by remember(type) { mutableStateOf("") }
     val defaultCollectionSort =
         when {
-            type == "downloaded" -> Settings.shared.downloadedCollectionSort
             type == "cached" -> Settings.shared.cachedCollectionSort
             else -> CollectionSort.NEWEST
         }
     val defaultCollectionDirection =
         when {
-            type == "downloaded" -> Settings.shared.downloadedCollectionSortDirection
             type == "cached" -> Settings.shared.cachedCollectionSortDirection
             else -> SortDirection.DESCENDING
         }
@@ -571,19 +561,6 @@ internal fun MobileSongCollectionScreen(
                                 return@LaunchedEffect
                             }
 
-                            "downloaded" -> {
-                                database.dao().cachedAudioByKind(KIND_DOWNLOAD).collect { entries ->
-                                    val storedSongs = database.dao().getSongsByIds(entries.map { it.songId }).associateBy { it.id }
-                                    collectionEntries = entries
-                                    loadedSongs =
-                                        entries.filter(::isAvailableDownload).map { entry ->
-                                            entry.toSongItem(storedSongs[entry.songId])
-                                        }
-                                    isLoading = false
-                                }
-                                return@LaunchedEffect
-                            }
-
                             "top100" -> {
                                 database
                                     .mostPlayedHistorySongs(
@@ -679,7 +656,6 @@ internal fun MobileSongCollectionScreen(
             isStoredCollection,
             isCachedCollection,
             metadata,
-            downloadFilterState,
             collectionQuery,
             collectionSort,
             collectionDirection,
@@ -689,11 +665,7 @@ internal fun MobileSongCollectionScreen(
             if (playbackValues == null) {
                 null
             } else if (isStoredCollection) {
-                (
-                    downloadFilterState?.apply(
-                        baseSongs,
-                    ) ?: baseSongs
-                ).presentCollection(
+                baseSongs.presentCollection(
                     collectionQuery,
                     collectionSort,
                     collectionDirection,
@@ -785,7 +757,6 @@ internal fun MobileSongCollectionScreen(
             val fallbackIcon =
                 when (type) {
                     "liked" -> MetrolistIcons.Filled.Favorite
-                    "downloaded" -> MetrolistIcons.Outlined.Download
                     "top100" -> MetrolistIcons.AutoMirrored.Outlined.TrendingUp
                     "cached" -> MetrolistIcons.Outlined.Cached
                     "uploaded" -> MetrolistIcons.Outlined.Backup
@@ -914,7 +885,6 @@ internal fun MobileSongCollectionScreen(
                         onSelectAll = { selection.toggleAll(displayedKeys) },
                         onPlayNext = { playbackController.playNext(selectedSongs.fromPlaylist(localPlaylistId, playlist.title)) },
                         onAddToQueue = { playbackController.addToQueue(selectedSongs.fromPlaylist(localPlaylistId, playlist.title)) },
-                        onDownload = { onDownload(selectedSongs) },
                         onAddToPlaylist = { onAddToPlaylist(selectedSongs) },
                         onRemove =
                             when {
@@ -938,19 +908,9 @@ internal fun MobileSongCollectionScreen(
                                     }
                                 }
 
-                                type == "downloaded" -> {
-                                    { confirmRemoveSelected = true }
-                                }
-
                                 else -> {
                                     null
                                 }
-                            },
-                        removeLabel =
-                            if (type == "downloaded") {
-                                stringResource(Res.string.remove_selected_count, selectedSongs.size)
-                            } else {
-                                null
                             },
                     )
                 },
@@ -995,8 +955,6 @@ internal fun MobileSongCollectionScreen(
                 aboveOrderControls =
                     if (uploaded) {
                         { UploadQueuePanel(uploadAction) }
-                    } else if (isStoredCollection && downloadFilter != null) {
-                        { DownloadPlaylistFilterBar(downloadFilter, database) }
                     } else {
                         null
                     },
@@ -1082,33 +1040,7 @@ internal fun MobileSongCollectionScreen(
                 contentPadding = PaddingValues(bottom = bottomContentPadding),
                 modifier = modifier.fillMaxSize(),
             )
-            PopupVisibility(visible = confirmRemoveSelected) {
-                AlertDialog(
-                    onDismissRequest = { confirmRemoveSelected = false },
-                    title = {
-                        Text(
-                            pluralStringResource(Res.plurals.stored_remove_selected_title, selectedSongs.size, selectedSongs.size),
-                        )
-                    },
-                    text = { Text(stringResource(Res.string.stored_remove_selected_message)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                confirmRemoveSelected = false
-                                onRemoveDownloads(selectedSongs.map(SongItem::id))
-                                selection.exit()
-                            },
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.remove), color = MaterialTheme.colorScheme.error) }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = { confirmRemoveSelected = false },
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.cancel)) }
-                    },
-                )
-            }
+
         }
     }
 }
