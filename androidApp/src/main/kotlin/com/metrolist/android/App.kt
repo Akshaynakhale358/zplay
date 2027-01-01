@@ -532,13 +532,6 @@ class App :
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         PendingPlaylistAdds.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<CoroutineScope>().launch {
-            PlaybackNetworkStateStore.state
-                .map { it.connected }
-                .distinctUntilChanged()
-                .collectLatest { connected ->
-                }
-        }
-        get<CoroutineScope>().launch {
             val settings = Settings.shared
             val location = settings.audioCacheLocation
             val now = System.currentTimeMillis()
