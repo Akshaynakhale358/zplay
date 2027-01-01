@@ -277,16 +277,6 @@ fun HomeScreen(
                 )
             }
         }
-    val onVideoItemClick: (YTItem) -> Unit =
-        remember(scope) {
-            { item ->
-                when (item) {
-                    is SongItem -> playSong(item, currentPlayerConnection, scope)
-                    is BrowseItem -> Unit
-                    else -> Unit
-                }
-            }
-        }
     val onSpeedDialItemClick: (YTItem) -> Unit =
         remember(onHomeItemClick) {
             { item ->
@@ -321,7 +311,6 @@ fun HomeScreen(
             shelfCache = viewModel.shared.shelfCache,
             onLoadMore = viewModel.shared::loadMoreSections,
             text = sharedText,
-            onVideoItemClick = onVideoItemClick,
             onItemClick = onHomeItemClick,
             onSpeedDialItemClick = onSpeedDialItemClick,
             onItemLongClick = onItemLongClick,
