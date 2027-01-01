@@ -1127,10 +1127,19 @@ class DefaultStreamResolver(
                         }
                     if (!manifestText.isNullOrBlank()) {
                         val variants = parseHlsMasterPlaylist(hlsUrl, manifestText)
-                        if (variants.isNotEmpty()) {
-                            val chosenAudio = variants.firstOrNull { it.height in 360..720 } ?: variants.maxBy { it.bandwidth }
-                            audioUrl = chosenAudio.url
-                            YtLogger.d(TAG, "Resolved audio HLS variant bandwidth=${chosenAudio.bandwidth}bps")
+                        val audioOnlyVariant =
+                            variants.firstOrNull { variant ->
+                                variant.height == 0 &&
+                                    variant.codecs.contains("mp4a", ignoreCase = true) &&
+                                    listOf("avc1", "av01", "vp09", "hvc1").none { codec ->
+                                        variant.codecs.contains(codec, ignoreCase = true)
+                                    }
+                            }
+                        if (audioOnlyVariant != null) {
+                            audioUrl = audioOnlyVariant.url
+                            YtLogger.d(TAG, "Resolved audio-only HLS variant bandwidth=${audioOnlyVariant.bandwidth}bps")
+                        } else if (variants.isNotEmpty()) {
+                            YtLogger.d(TAG, "No audio-only HLS variant advertised; keeping master manifest for audio track selection")
                         }
                     }
                 } catch (error: Exception) {
