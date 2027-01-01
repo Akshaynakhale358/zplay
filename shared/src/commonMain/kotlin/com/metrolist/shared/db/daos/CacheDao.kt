@@ -200,6 +200,10 @@ interface CacheDao {
 
     @Transaction
     @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY lastAccessedAt ASC")
+    fun cachedAudioByKind(kind: String): Flow<List<CachedAudioEntity>>
+
+    @Transaction
+    @Query("SELECT * FROM cached_audio WHERE kind = :kind ORDER BY lastAccessedAt ASC")
     suspend fun cachedAudioByLastAccessed(kind: String): List<CachedAudioEntity>
 
     @Query("SELECT COALESCE(SUM(fileSize), 0) FROM cached_audio WHERE kind = :kind")
