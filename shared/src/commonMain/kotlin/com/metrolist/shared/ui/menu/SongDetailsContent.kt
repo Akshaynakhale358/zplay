@@ -39,10 +39,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.metrolist.shared.api.ReturnYouTubeDislike
-import com.metrolist.shared.api.SongPlayerInformation
 import com.metrolist.shared.api.SongWatchInformation
-import com.metrolist.shared.api.VideoVotes
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.about
@@ -59,13 +56,10 @@ import com.metrolist.shared.generated.resources.detail_available
 import com.metrolist.shared.generated.resources.detail_in_library
 import com.metrolist.shared.generated.resources.detail_remove_token
 import com.metrolist.shared.generated.resources.details
-import com.metrolist.shared.generated.resources.dislikes
 import com.metrolist.shared.generated.resources.duration
 import com.metrolist.shared.generated.resources.explicit
 import com.metrolist.shared.generated.resources.file_size
 import com.metrolist.shared.generated.resources.itag
-import com.metrolist.shared.generated.resources.likes
-import com.metrolist.shared.generated.resources.listening_times
 import com.metrolist.shared.generated.resources.local_file
 import com.metrolist.shared.generated.resources.loudness
 import com.metrolist.shared.generated.resources.loudness_value
@@ -81,7 +75,6 @@ import com.metrolist.shared.generated.resources.source
 import com.metrolist.shared.generated.resources.subscribers
 import com.metrolist.shared.generated.resources.title
 import com.metrolist.shared.generated.resources.upload_date
-import com.metrolist.shared.generated.resources.views
 import com.metrolist.shared.generated.resources.volume
 import com.metrolist.shared.generated.resources.yes
 import com.metrolist.shared.generated.resources.youtube_music
@@ -93,7 +86,6 @@ import com.metrolist.shared.ui.components.images.AsyncImage
 import com.metrolist.shared.ui.components.loadingShimmer
 import com.metrolist.shared.ui.components.playbackMarquee
 import com.metrolist.shared.ui.icons.MetrolistIcons
-import com.metrolist.shared.ui.statistics.StatisticsFormatter
 import com.metrolist.shared.ui.theme.currentAppLocaleList
 import com.metrolist.shared.ui.tv.PointerSelectionContainer
 import com.metrolist.shared.ui.tv.tvScrollFocus
@@ -124,33 +116,10 @@ fun SongDetailsContent(
     key(song.id) {
         val formatFileSize = rememberFileSizeFormatter()
         val languageTag = currentAppLocaleList()[0].toLanguageTag()
-        val numbers = remember(languageTag) { StatisticsFormatter(languageTag) }
         val runtimeResource = playbackResource?.takeIf { it.videoId == song.id }
         val localSong by remember(database, song.id) { database.dao().song(song.id) }.collectAsState(initial = null)
-        var playerInformation by remember { mutableStateOf<SongPlayerInformation?>(null) }
         var watchInformation by remember { mutableStateOf<SongWatchInformation?>(null) }
-        var playerInformationLoading by remember { mutableStateOf(!song.isLocal) }
         var watchInformationLoading by remember { mutableStateOf(!song.isLocal) }
-        var votes by remember { mutableStateOf<VideoVotes?>(null) }
-        var votesLoading by remember { mutableStateOf(!song.isLocal) }
-        LaunchedEffect(song.id) {
-            if (!song.isLocal) {
-                try {
-                    playerInformation = GlobalYouTubeRepository.instance.getSongPlayerInformation(song.id)
-                } finally {
-                    playerInformationLoading = false
-                }
-            }
-        }
-        LaunchedEffect(song.id) {
-            if (!song.isLocal) {
-                try {
-                    votes = ReturnYouTubeDislike.votes(song.id)
-                } finally {
-                    votesLoading = false
-                }
-            }
-        }
         LaunchedEffect(song.id, languageTag) {
             if (!song.isLocal) {
                 watchInformationLoading = true
@@ -226,9 +195,7 @@ fun SongDetailsContent(
                 if (runtimeResource != null && volume != null) {
                     add(
                         stringResource(Res.string.volume) to
-                            "${numbers.number(
-                                (volume * 100).roundToInt().coerceIn(0, 100).toLong(),
-                            )}${stringResource(Res.string.percent_symbol)}",
+                            "${(volume * 100).roundToInt().coerceIn(0, 100)}${stringResource(Res.string.percent_symbol)}",
                     )
                 }
                 fileSize?.takeIf { it > 0 }?.let { add(stringResource(Res.string.file_size) to formatFileSize(it)) }
@@ -266,23 +233,11 @@ fun SongDetailsContent(
                     stringResource(Res.string.subscribers).takeUnless { subscribers?.isCountOnly == false },
                     subscribers?.text,
                     watchInformationLoading,
-                )
-                addValue(
-                    stringResource(Res.string.views),
-                    (watchInformation?.viewCount ?: playerInformation?.viewCount)?.let(numbers::number),
-                    playerInformationLoading || watchInformationLoading,
-                )
-                addValue(
-                    stringResource(Res.string.likes),
-                    (watchInformation?.likeCount ?: votes?.likes)?.let(numbers::number),
-                    watchInformationLoading || votesLoading,
-                )
-                addValue(stringResource(Res.string.dislikes), votes?.dislikes?.let(numbers::number), votesLoading)
-                addValue(stringResource(Res.string.upload_date), watchInformation?.uploadDate, watchInformationLoading)
+                )                addValue(stringResource(Res.string.upload_date), watchInformation?.uploadDate, watchInformationLoading)
                 addValue(
                     stringResource(Res.string.artist),
-                    watchInformation?.artist ?: playerInformation?.artist ?: artistText.takeIf { it.isNotBlank() },
-                    playerInformationLoading || watchInformationLoading,
+                    watchInformation?.artist ?: artistText.takeIf { it.isNotBlank() },
+                    watchInformationLoading,
                 )
                 addValue(stringResource(Res.string.description), watchInformation?.description, watchInformationLoading)
             }
