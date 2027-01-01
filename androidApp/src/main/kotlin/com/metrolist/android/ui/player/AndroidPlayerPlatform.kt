@@ -51,7 +51,6 @@ import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
-import com.metrolist.android.ui.utils.downloadAllWithToast
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.readBoundedBytes
 import com.metrolist.android.utils.shareImage
@@ -228,15 +227,6 @@ class AndroidPlayerPlatform(
         }
     }
 
-    @Composable
-    override fun MusicVideoSurface(
-        modifier: Modifier,
-        cornerRadius: Dp,
-        fillContainer: Boolean,
-        showControls: Boolean,
-        onFullscreenClick: (() -> Unit)?,
-        showPlaceholder: Boolean,
-    ) = Unit
 
     override fun canvasCacheKey(
         songId: String,

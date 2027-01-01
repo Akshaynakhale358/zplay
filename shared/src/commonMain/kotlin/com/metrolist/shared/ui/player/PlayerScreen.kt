@@ -2977,17 +2977,6 @@ fun PlayerScreen(
                                                             }
                                                         }
                                                     }
-                                                    if (showVideoSurface || prepareVideoSurface) {
-                                                        platform.MusicVideoSurface(
-                                                            cornerRadius = 0.dp,
-                                                            fillContainer = true,
-                                                            showControls = showVideoSurface,
-                                                            showPlaceholder = showVideoSurface,
-                                                            onFullscreenClick = onToggleFullscreen,
-                                                            modifier =
-                                                                Modifier.requiredWidthIn(max = windowWidth),
-                                                        )
-                                                    }
                                                 }
 
                                                 if (!activeLyricsAboveArtwork) placeActiveLyrics()

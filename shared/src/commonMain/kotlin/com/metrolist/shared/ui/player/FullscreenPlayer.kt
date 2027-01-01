@@ -207,29 +207,7 @@ fun FullscreenPlayerContent(
                         .padding(if (isSplitScreen) 32.dp else 0.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                val videoModifier =
-                    Modifier
-                        .then(
-                            if (isSplitScreen) {
-                                Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(
-                                        16 / 9f,
-                                    ).clip(RoundedCornerShape(24.dp))
-                            } else {
-                                Modifier.fillMaxSize()
-                            },
-                        )
-
-                if (showVideoSurface) {
-                    LocalPlayerPlatform.current.MusicVideoSurface(
-                        modifier = videoModifier,
-                        cornerRadius = if (isSplitScreen) 24.dp else 0.dp,
-                        fillContainer = false,
-                        showControls = false,
-                        onFullscreenClick = null,
-                    )
-                } else if (currentSong?.displayThumbnail != null) {
+                if (currentSong?.displayThumbnail != null) {
                     AsyncImage(
                         url = currentSong.displayThumbnail,
                         contentDescription = stringResource(Res.string.album_art),

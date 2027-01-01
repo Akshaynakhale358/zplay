@@ -14,7 +14,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.db.MusicDatabase
@@ -115,15 +114,6 @@ internal class MobilePlayerPlatform(
         lightStatusBars: Boolean?,
     ) = Unit
 
-    @Composable
-    override fun MusicVideoSurface(
-        modifier: Modifier,
-        cornerRadius: Dp,
-        fillContainer: Boolean,
-        showControls: Boolean,
-        onFullscreenClick: (() -> Unit)?,
-        showPlaceholder: Boolean,
-    ) = Unit
 
     @Composable
     override fun AnimatedCoverVideo(

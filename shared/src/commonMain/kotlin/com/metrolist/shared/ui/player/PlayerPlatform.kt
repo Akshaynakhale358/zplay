@@ -6,7 +6,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.model.SongItem
@@ -59,15 +58,6 @@ interface PlayerPlatform {
         lightStatusBars: Boolean?,
     )
 
-    @Composable
-    fun MusicVideoSurface(
-        modifier: Modifier,
-        cornerRadius: Dp,
-        fillContainer: Boolean,
-        showControls: Boolean,
-        onFullscreenClick: (() -> Unit)?,
-        showPlaceholder: Boolean = true,
-    )
 
     @Composable
     fun AnimatedCoverVideo(
