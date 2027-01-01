@@ -327,13 +327,12 @@ fun SettingsScreen(
                     withContext(Dispatchers.IO) {
                         audioCacheManager.getCacheSizeBytes()
                     }
-                val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
                 val imageCacheSize =
                     withContext(Dispatchers.IO) {
                         context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
                     }
                 val animatedCoverCacheSize = withContext(Dispatchers.IO) { CanvasCache.get(context).sizeBytes() }
-                totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
+                totalCacheSize = songCacheSize + imageCacheSize + animatedCoverCacheSize
                 freeStorageSize = withContext(Dispatchers.IO) { StatFs(context.filesDir.path).availableBytes }
             } finally {
                 isCalculatingCacheSize = false
