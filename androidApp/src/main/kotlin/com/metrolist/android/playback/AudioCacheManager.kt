@@ -844,9 +844,9 @@ class AudioCacheManager(
         !File(context.filesDir, LEGACY_IMPORT_COMPLETE).exists() &&
             listOf(LEGACY_CACHE_DIRECTORY, LEGACY_PLAYER_DIRECTORY).any { File(context.filesDir, it).isDirectory }
 
-    // Index spans in place so recovery needs no second copy and never opens a destructive SimpleCache.
+    // Import the previous playback-cache directory in place so recovery needs no second copy.
     internal suspend fun importLegacyCache(
-        directory: File = File(context.filesDir, LEGACY_DOWNLOAD_DIRECTORY),
+        directory: File = File(context.filesDir, LEGACY_CACHE_DIRECTORY),
         playerDirectory: File = File(context.filesDir, LEGACY_PLAYER_DIRECTORY),
     ) = withContext(Dispatchers.IO) {
         storageLock.all {
@@ -1549,7 +1549,7 @@ class AudioCacheManager(
         private const val MIN_AUDIO_BYTES = 1024L
         private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
         private const val MIN_FREE_SPACE_BYTES = 16L * 1024 * 1024
-            private const val LEGACY_DOWNLOAD_DIRECTORY = "download"
+            private const val LEGACY_CACHE_DIRECTORY = "download"
     private const val LEGACY_PLAYER_DIRECTORY = "exoplayer"
         private const val LEGACY_IMPORT_COMPLETE = "legacy-audio-import-v2.complete"
         private val CONTENT_RANGE = Regex("bytes ([0-9]+)-([0-9]+)/([0-9]+)")
