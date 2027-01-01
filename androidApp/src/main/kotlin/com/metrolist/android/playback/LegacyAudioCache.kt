@@ -16,15 +16,6 @@ import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.RandomAccessFile
 
-internal data class LegacyDownload(
-    val songId: String,
-    val key: String,
-    val state: Int,
-    val length: Long,
-    val bytesDownloaded: Long,
-    val startedAt: Long,
-)
-
 internal data class LegacyCacheSpan(
     val file: File,
     val position: Long,
@@ -36,7 +27,6 @@ internal data class LegacyCacheEntry(
     val key: String,
     val length: Long?,
     val spans: List<LegacyCacheSpan>,
-    val downloadCache: Boolean,
 ) {
     fun completeAudio(length: Long): LegacyAudioFile? {
         if (length <= 0) return null
@@ -57,22 +47,21 @@ internal data class LegacyCacheEntry(
 
 internal data class LegacyCacheSnapshot(
     val entries: List<LegacyCacheEntry>,
-    val downloads: List<LegacyDownload>,
     val failures: List<Exception> = emptyList(),
 )
 
 // SimpleCache initialization can delete unindexed files. Read its v3 database and spans without opening a cache.
 internal fun readLegacyCache(
     context: Context,
-    downloadDirectory: File,
+    cacheDirectory: File,
     playerDirectory: File,
 ): LegacyCacheSnapshot {
     val directories =
-        listOf(downloadDirectory, playerDirectory).filter { directory ->
+        listOf(cacheDirectory, playerDirectory).filter { directory ->
             directory.isDirectory && directory.walkTopDown().any { it.name.endsWith(".exo") }
         }
     if (directories.isEmpty()) {
-        return LegacyCacheSnapshot(emptyList(), emptyList())
+        return LegacyCacheSnapshot(emptyList())
     }
     val databaseFile = context.getDatabasePath(StandaloneDatabaseProvider.DATABASE_NAME)
     check(databaseFile.isFile) { "Legacy audio index is missing; retaining cache files" }
@@ -81,31 +70,6 @@ internal fun readLegacyCache(
             index.rawQuery("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", arrayOf(name)).use { it.moveToFirst() }
 
         val failures = mutableListOf<Exception>()
-        val downloads = mutableListOf<LegacyDownload>()
-        if (hasTable("ExoPlayerDownloads")) {
-            try {
-                index
-                    .rawQuery(
-                        "SELECT id, custom_cache_key, uri, state, content_length, bytes_downloaded, start_time_ms FROM ExoPlayerDownloads",
-                        null,
-                    ).use { rows ->
-                        while (rows.moveToNext()) {
-                            downloads +=
-                                LegacyDownload(
-                                    rows.getString(0),
-                                    rows.getString(1) ?: rows.getString(2),
-                                    rows.getInt(3),
-                                    rows.getLong(4),
-                                    rows.getLong(5),
-                                    rows.getLong(6),
-                                )
-                        }
-                    }
-            } catch (error: Exception) {
-                Timber.w(error, "Unreadable legacy download index; retaining cache files")
-                failures += error
-            }
-        }
         val entries =
             directories.flatMap { directory ->
                 try {
@@ -151,7 +115,6 @@ internal fun readLegacyCache(
                                         key = rows.getString(1),
                                         length = length,
                                         spans = spans[rows.getInt(0)].orEmpty(),
-                                        downloadCache = directory == downloadDirectory,
                                     ),
                                 )
                             }
@@ -163,7 +126,7 @@ internal fun readLegacyCache(
                     emptyList()
                 }
             }
-        LegacyCacheSnapshot(entries, downloads, failures)
+        LegacyCacheSnapshot(entries, failures)
     }
 }
 
