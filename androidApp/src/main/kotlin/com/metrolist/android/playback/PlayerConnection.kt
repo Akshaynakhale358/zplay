@@ -849,7 +849,6 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
-        startVideo: Boolean = false,
     ) {
         Settings.shared.pendingContinuePlayback = false
         if (song.isUnavailable) return
@@ -871,7 +870,7 @@ class PlayerConnection(
         ) {
             return
         }
-        playWhenConnected(generation) { playSongInternal(song, url, startPositionMs, startVideo) }
+        playWhenConnected(generation) { playSongInternal(song, url, startPositionMs) }
     }
 
     private fun localSongChangeStartsPlayback(sessionPlaying: Boolean? = null): Boolean =
@@ -886,14 +885,12 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
-        startVideo: Boolean = false,
     ) {
         if (url.isBlank() && song.startsRadio) {
             musicService?.playSongRadio(
                 song,
                 startPositionMs = startPositionMs,
                 startPlaying = localSongChangeStartsPlayback(),
-                startVideo = startVideo,
             )
         } else if (url.isBlank()) {
             musicService?.playQueue(
@@ -901,7 +898,6 @@ class PlayerConnection(
                 finite = true,
                 startPositionMs = startPositionMs,
                 startPlaying = localSongChangeStartsPlayback(),
-                startVideo = startVideo,
             )
         } else {
             musicService?.player?.play(song, url, startPlaying = localSongChangeStartsPlayback())
@@ -1034,7 +1030,6 @@ class PlayerConnection(
                             queueTitle = title,
                             finite = true,
                             playlistPage = page,
-                            startVideo = false,
                             mixingOrigin = playlistId,
                         )
                     }
@@ -1067,7 +1062,6 @@ class PlayerConnection(
             shuffleModeEnabled = true,
             playlistPage = playlistPage,
             songsOnly = songsOnly,
-            startVideo = false,
         )
     }
 
@@ -1079,7 +1073,6 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
-        startVideo: Boolean = false,
         mixingOrigin: String? = null,
     ) {
         Settings.shared.pendingContinuePlayback = false
@@ -1094,7 +1087,6 @@ class PlayerConnection(
                     shuffleModeEnabled,
                     playlistPage,
                     songsOnly,
-                    startVideo,
                     mixingOrigin,
                 )
             }
@@ -1111,7 +1103,6 @@ class PlayerConnection(
                 shuffleModeEnabled,
                 playlistPage,
                 songsOnly,
-                startVideo,
                 mixingOrigin = mixingOrigin,
             )
         }
@@ -1134,7 +1125,6 @@ class PlayerConnection(
                 shuffleModeEnabled = shuffle,
                 playlistPage = null,
                 songsOnly = false,
-                startVideo = false,
                 startPlaying = true,
             )
         }
@@ -1177,7 +1167,6 @@ class PlayerConnection(
                                 finite,
                                 shuffleModeEnabled,
                                 songsOnly = songsOnly,
-                                startVideo = startVideo,
                                 mixingOrigin = mixingOrigin,
                             )
                         }
@@ -1216,7 +1205,6 @@ class PlayerConnection(
             songsOnly = songsOnly,
             startPlaying = startPlaying ?: localSongChangeStartsPlayback(),
             mixingOrigin = mixingOrigin,
-            startVideo = startVideo,
             castAutoplay = startPlaying,
         )
     }

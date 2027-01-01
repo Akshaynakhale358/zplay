@@ -744,8 +744,7 @@ class MusicService :
                     streamRecoveryVideoId = null
                     streamRecoveryBudget = null
                 },
-                onVideoSelected = { song -> videoMode.selectVideoForQueue(song) },
-                castState = { castManager.state.value },
+                    castState = { castManager.state.value },
                 onRemotePlay = { serviceScope.launch { castManager.play() } },
             )
         transitions =
@@ -3837,7 +3836,6 @@ class MusicService :
         songsOnly: Boolean = false,
         startPositionMs: Long = 0L,
         startPlaying: Boolean = true,
-        startVideo: Boolean = false,
         castAutoplay: Boolean? = null,
         mixingOrigin: String? = null,
     ) {
@@ -3853,7 +3851,6 @@ class MusicService :
             songsOnly,
             startPositionMs,
             startPlaying,
-            startVideo,
             castAutoplay = castAutoplay,
             mixingOrigin = mixingOrigin,
         )
@@ -3863,10 +3860,9 @@ class MusicService :
         song: SongItem,
         startPositionMs: Long,
         startPlaying: Boolean,
-        startVideo: Boolean,
     ) {
         playbackBenchmark.cancel()
-        queueCoordinator.playSongRadio(song, startPositionMs, startPlaying, startVideo)
+        queueCoordinator.playSongRadio(song, startPositionMs, startPlaying)
     }
 
     suspend fun playQueueFromRemote(
