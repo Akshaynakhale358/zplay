@@ -986,7 +986,7 @@ internal fun LandscapePlayerContent(
         if (showTopCollapseButton && isTv && onClose != null) {
             onClose?.let { close ->
                 LandscapePlayerCollapseButton(
-                    isClassic = isClassic,
+                    isClassic = playerType == PlayerType.CLASSIC,
                     buttonSize = topButtonSize,
                     onClick = {
                         hapticManager.perform(HapticEvent.PRESS)
