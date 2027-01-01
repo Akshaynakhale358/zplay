@@ -718,7 +718,6 @@ class DefaultStreamResolver(
         )
 
         val extractVideoId = videoId
-        val counterpartSource: String? = null
         val extractWantVideo = false
 
         val isLive = (hints.isLive == true || sourceSong?.isLive == true) && sourceSong?.duration?.let { it > 0L } != true
@@ -728,7 +727,6 @@ class DefaultStreamResolver(
                     videoId,
                     extractVideoId,
                     extractWantVideo,
-                    counterpartSource,
                     hints.maxVideoHeight,
                     sourceSong?.duration,
                 )
@@ -950,7 +948,6 @@ class DefaultStreamResolver(
                             videoId,
                             extractVideoId,
                             extractWantVideo,
-                            counterpartSource,
                             hints.maxVideoHeight,
                             sourceSong?.duration,
                         )
@@ -1037,8 +1034,6 @@ class DefaultStreamResolver(
         val attestationReported = atomic(false)
         val resource =
             stream.toPlaybackResource(videoId, sourceSong?.duration, confirmedLive = false, hints.isLive != false).copy(
-                counterpartSource = counterpartSource,
-                musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
                 onSabrAttestationPending =
                     if (stream.sabrBootstrap != null) {
                         {
@@ -1112,7 +1107,6 @@ class DefaultStreamResolver(
         videoId: String,
         extractVideoId: String,
         extractWantVideo: Boolean,
-        counterpartSource: String?,
         maxVideoHeight: Int?,
         sourceDurationSeconds: Long?,
     ): PlaybackResource? =
@@ -1206,7 +1200,6 @@ class DefaultStreamResolver(
                     videoWidth = resolvedWidth,
                     videoHeight = resolvedHeight,
                     videoBitrate = resolvedBitrate?.toInt(),
-                    counterpartSource = counterpartSource,
                     musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
                 )
             } else {

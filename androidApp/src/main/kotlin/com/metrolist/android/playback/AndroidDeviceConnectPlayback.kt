@@ -154,7 +154,7 @@ internal class AndroidDeviceConnectPlayback(
                 val trackChanged =
                     requiresDeviceConnectTrackReload(
                         currentSongId = player.currentSong.value?.id,
-                        currentResourceId = player.currentPlaybackResource.value?.let { it.musicVideoId ?: it.videoId },
+                        currentResourceId = player.currentPlaybackResource.value?.videoId,
                         previousQueue = previousQueue,
                         snapshot = snapshot,
                         appliedSessionId = appliedSyncSessionId,

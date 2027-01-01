@@ -995,7 +995,7 @@ internal class AndroidQueueTransitions(
                                     playbackInstanceId = player.currentPlaybackInstanceId,
                                     isCurrentSong = song.id == player.currentSong.value?.id,
                                 )
-                                audioCacheManager.isCached(resource.musicVideoId ?: song.id, readSpanProbe = true).also { cached ->
+                                audioCacheManager.isCached(resource.videoId, readSpanProbe = true).also { cached ->
                                     if (cached) {
                                         pendingAutomaticCacheSongs.remove(song.id)
                                         cacheRetryPolicy.succeeded(song.id)

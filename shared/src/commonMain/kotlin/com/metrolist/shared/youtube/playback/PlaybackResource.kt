@@ -40,8 +40,6 @@ data class PlaybackResource(
     val sabrBootstrap: SabrBootstrap? = null,
     val sabrVideoBootstrap: SabrBootstrap? = null,
     val availableVideoHeights: List<Int> = emptyList(),
-    val counterpartSource: String? = null,
-    val musicVideoId: String? = null,
     val allowPlaybackTrackingFallback: Boolean = false,
     val sabrTokenSupplier: (suspend () -> ByteArray?)? = null,
     val onSabrAttestationPending: (() -> Unit)? = null,
