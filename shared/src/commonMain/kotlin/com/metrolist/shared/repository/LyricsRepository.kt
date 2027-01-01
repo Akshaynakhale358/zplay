@@ -8,11 +8,8 @@ import com.metrolist.shared.api.lyrics.LyricsFetcher
 import com.metrolist.shared.api.lyrics.LyricsTranslationClient
 import com.metrolist.shared.api.lyrics.LyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.LyricsUtils
-import com.metrolist.shared.api.lyrics.MusicVideoLyricsRetimer
 import com.metrolist.shared.api.lyrics.YouTubeLyricsApi
 import com.metrolist.shared.api.lyrics.YouTubeLyricsProvider
-import com.metrolist.shared.api.lyrics.YouTubeSubtitleLyricsProvider
-import com.metrolist.shared.api.lyrics.YouTubeTranscriptCue
 import com.metrolist.shared.api.lyrics.lyricsTimingKind
 import com.metrolist.shared.api.lyrics.lyricsTranslationFailure
 import com.metrolist.shared.api.lyrics.lyricsTranslationLanguageMatches
@@ -72,9 +69,6 @@ import com.metrolist.shared.model.LyricsWithProvider as LyricsWithProviderModel
 
 internal const val LYRICS_PREVIEW_VIDEO_ID = "dQw4w9WgXcQ"
 internal const val LYRICS_PREVIEW_DURATION_MS = 213_000L
-private val VIDEO_SPECIFIC_LYRICS_PROVIDERS =
-    setOf(LyricsProvider.YOUTUBESUBTITLE, LyricsProvider.YOUTUBE, LyricsProvider.SIMPMUSIC, LyricsProvider.LIMUSIC)
-
 // Keep saved lyrics from retired providers available offline.
 private fun isRetiredLyricsProvider(provider: String): Boolean = LyricsProvider.retiredProviderName(provider) != null
 
@@ -762,57 +756,6 @@ class LyricsRepository(
 
     suspend fun getLyricsOffset(videoId: String): Int = savedLyricsOffset(videoId)
 
-    suspend fun getVideoSpecificLyrics(
-        videoId: String,
-        title: String,
-        artist: String,
-        duration: Long?,
-        album: String? = null,
-        skipCache: Boolean = false,
-        onLyricsAvailable: suspend (LyricsWithProviderModel) -> Unit = {},
-    ): LyricsWithProviderModel? {
-        getUserLyrics(videoId)?.let { return LyricsWithProviderModel(it, USER_LYRICS_PROVIDER, isUserSelected = true) }
-        val providers = Settings.shared.lyricsFetchProviders.filter { it in VIDEO_SPECIFIC_LYRICS_PROVIDERS }
-        val cached =
-            databaseDao
-                ?.cachedLyrics(videoId)
-                ?.takeIf {
-                    it.provider != LyricsEntity.LYRICS_NOT_FOUND && it.lyrics.isNotBlank() &&
-                        (
-                            it.isLegacyProtected || isLocalLyricsProvider(it.provider) ||
-                                usableProviderLyrics(LyricsUtils.parseLyrics(it.lyrics))
-                        )
-                }?.let { LyricsWithProviderModel(it.lyrics, it.provider, isUserSelected = it.isUserSelected || it.isLegacyProtected) }
-        if (!skipCache && cached != null && (cached.isUserSelected || isLocalLyricsProvider(cached.provider))) return cached
-        var bestResult =
-            cached?.takeIf {
-                !skipCache && (isRetiredLyricsProvider(it.provider) || providerPriority(it.provider, providers) != Int.MAX_VALUE)
-            }
-        bestResult?.let { onLyricsAvailable(it) }
-        val preferWordSynced = Settings.shared.preferWordSyncedLyrics
-        val preferredTiming = if (preferWordSynced) LyricsTimingKind.WORD_SYNCED else LyricsTimingKind.LINE_SYNCED
-        for ((index, provider) in providers.withIndex()) {
-            currentCoroutineContext().ensureActive()
-            val results = fetchProviderLyrics(videoId, title, artist, duration, album, provider, isVideoContext = true)
-            for (result in results.lyrics) {
-                if (!usableProviderLyrics(LyricsUtils.parseLyrics(result.lyrics))) continue
-                val current = bestResult
-                if (current == null || prefersLyrics(result, current, providers, preferWordSynced)) {
-                    bestResult = result
-                    currentCoroutineContext().ensureActive()
-                    onLyricsAvailable(result)
-                }
-            }
-            val best = bestResult
-            if (best != null && lyricsTimingKind(LyricsUtils.parseLyrics(best.lyrics)) >= preferredTiming &&
-                providerPriority(best.provider, providers) <= index
-            ) {
-                break
-            }
-        }
-        return bestResult
-    }
-
     suspend fun setLyricsOffset(
         videoId: String,
         offsetMs: Int,
@@ -824,92 +767,6 @@ class LyricsRepository(
 
     private suspend fun savedLyricsOffset(videoId: String): Int =
         databaseDao?.lyricsOffset(videoId) ?: databaseDao?.legacyLyricsOffset(videoId) ?: 0
-
-    suspend fun getRetimedMvLyrics(
-        videoId: String,
-        richLyrics: MlxDocument,
-        title: String? = null,
-        artist: String? = null,
-        duration: Long? = null,
-        album: String? = null,
-        minimumScore: Float = MusicVideoLyricsRetimer.SCORE_MEDIUM_CONFIDENCE,
-    ): MlxDocument? {
-        if (richLyrics.meta.ignoreRetiming || lyricsTimingKind(richLyrics.lines) == LyricsTimingKind.UNSYNCED) return null
-        val unisonResult =
-            try {
-                lyricsClient.getLyrics(
-                    title = title ?: richLyrics.song.title.orEmpty(),
-                    artist = artist ?: richLyrics.song.artist.orEmpty(),
-                    duration = duration,
-                    album = album,
-                    videoId = videoId,
-                    provider = LyricsProvider.UNISON,
-                    isVideoContext = true,
-                )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-
-        if (unisonResult != null) {
-            val unisonDoc = withContext(Dispatchers.Default) { LyricsUtils.parseMlxDocument(unisonResult.lyrics) }
-            if (unisonDoc != null) {
-                val retimed =
-                    withContext(Dispatchers.Default) {
-                        MusicVideoLyricsRetimer.retimeLyrics(richLyrics, unisonDoc.toTranscriptCues())
-                    }
-                if (retimed != null && retimed.score >= minimumScore) {
-                    return retimed.document
-                }
-            }
-        }
-
-        val api = youtubeLyricsApi ?: return null
-        val subtitleProvider = YouTubeSubtitleLyricsProvider(api)
-
-        val allCueTracks = subtitleProvider.getAllTranscriptCueTracks(videoId)
-        if (allCueTracks.isEmpty()) return null
-
-        val finalResult =
-            withContext(Dispatchers.Default) {
-                var bestResult: MusicVideoLyricsRetimer.RetimedLyricsResult? = null
-                for (cues in allCueTracks) {
-                    currentCoroutineContext().ensureActive()
-                    val result = MusicVideoLyricsRetimer.retimeLyrics(richLyrics, cues) ?: continue
-                    if (result.score >= minimumScore &&
-                        (bestResult == null || result.score > bestResult.score)
-                    ) {
-                        bestResult = result
-                    }
-                    if (result.score >= MusicVideoLyricsRetimer.SCORE_PRECISE_CONFIDENCE) break
-                }
-                bestResult
-            } ?: return null
-
-        return finalResult.document
-    }
-
-    private fun MlxDocument.toTranscriptCues(): List<YouTubeTranscriptCue> =
-        lines.mapIndexedNotNull { index, line ->
-            val text =
-                line.words
-                    ?.filterNot { it.isBackground }
-                    ?.joinToString("") { it.text + if (it.hasTrailingSpace) " " else "" }
-                    ?.trim()
-                    ?.ifBlank { line.text }
-                    ?: line.text
-            if (text.isBlank() || line.time < 0L) {
-                null
-            } else {
-                val endMs = line.endTime ?: lines.getOrNull(index + 1)?.time ?: (line.time + 5_000L)
-                YouTubeTranscriptCue(
-                    text = text,
-                    startMs = line.time,
-                    durationMs = (endMs - line.time).coerceAtLeast(1L),
-                )
-            }
-        }
 
     private suspend fun userEntriesFor(
         videoId: String,
