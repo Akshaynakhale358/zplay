@@ -469,7 +469,6 @@ class LibraryViewModel(
                             database
                                 ?.let { hydrateContentMatchedSongs(it, pageIds) }
                                 .orEmpty()
-                                .withDownloadDates()
                         if (searchRequest.value == request) {
                             loadedSearchRequest = request
                             if (songsInvalidationGeneration == currentSongsGeneration) {
@@ -969,9 +968,6 @@ class LibraryViewModel(
                 items = result.items,
                 albums = result.albums,
                 artists = result.artists,
-                downloadedSongs = result.downloadedSongs,
-                downloadedAlbums = result.downloadedAlbums,
-                downloadedCollectionSongIds = result.downloadedCollectionSongIds,
                 isLoading = false,
             )
         }
