@@ -306,7 +306,6 @@ import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.applyContentRegion
-import com.metrolist.shared.state.observeDownloadedSongIds
 import com.metrolist.shared.ui.LocalIsTv
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
@@ -759,12 +758,6 @@ fun MetrolistApp(
             playbackController,
             koinInject(),
         )
-        val downloadedSongIds by
-            remember(database) {
-                database.observeDownloadedSongIds().distinctUntilChanged().map { ids ->
-                    withContext(Dispatchers.Default) { ids.toSet() }
-                }
-            }.collectAsStateWithLifecycle(initialValue = emptySet())
         val snackbarHostState = remember { SnackbarHostState() }
         HiddenHomeItemsSnackbar(snackbarHostState)
         UnavailableSongSnackbar(snackbarHostState)
@@ -1042,7 +1035,7 @@ fun MetrolistApp(
             LocalNavigator provides navigator,
             LocalNavigationContainerState provides navigator.state.containers,
             LocalPlaybackController provides playbackController,
-            LocalDownloadedSongIds provides downloadedSongIds,
+            LocalDownloadedSongIds provides emptySet(),
             LocalPlayerConnection provides playerConnection,
             LocalPlayerSession provides playerConnection,
             LocalPlayerPlatform provides playerPlatform,
@@ -2578,7 +2571,6 @@ fun Intent.widgetTargetDestination(): IncomingDestination? {
 
         PlaylistWidgetReceiver.TARGET_TYPE_LIKED -> IncomingDestination.AutoPlaylist("liked")
 
-        PlaylistWidgetReceiver.TARGET_TYPE_DOWNLOADED -> IncomingDestination.AutoPlaylist("downloaded")
 
         PlaylistWidgetReceiver.TARGET_TYPE_TOP -> IncomingDestination.AutoPlaylist("top100")
 

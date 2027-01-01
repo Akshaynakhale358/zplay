@@ -84,7 +84,6 @@ class PlaylistWidgetReceiver :
         const val TARGET_TYPE_LOCAL = WidgetPlaylistTargetType.LOCAL
         const val TARGET_TYPE_ONLINE = WidgetPlaylistTargetType.ONLINE
         const val TARGET_TYPE_LIKED = WidgetPlaylistTargetType.LIKED
-        const val TARGET_TYPE_DOWNLOADED = WidgetPlaylistTargetType.DOWNLOADED
         const val TARGET_TYPE_COLLECTION = WidgetPlaylistTargetType.COLLECTION
         const val TARGET_TYPE_TOP = WidgetPlaylistTargetType.TOP
     }

@@ -25,7 +25,7 @@ fun SongSelectionControls(
     onSelectAll: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onDownload: () -> Unit,
+    onDownload: (() -> Unit)? = null,
     onAddToPlaylist: () -> Unit,
     onRemove: (() -> Unit)? = null,
     selectedSongs: List<SongItem> = emptyList(),
@@ -62,7 +62,7 @@ fun SongSelectionControls(
                         dismiss()
                         onAddToPlaylist()
                     },
-                    onDownload = onDownload,
+                    onDownload = null,
                     onRemove = onRemove,
                     removeLabel = removeLabel,
                     onLikeAll = {
