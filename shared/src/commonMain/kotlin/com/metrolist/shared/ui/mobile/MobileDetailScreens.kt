@@ -1120,7 +1120,6 @@ internal fun MobilePodcastScreen(
         onAddToQueue = { episode ->
             playbackController.addToQueue(listOf(episode.toSongItem(currentPage?.podcast?.title)))
         },
-        onDownload = null,
         onShare = { episode ->
             onShare(ShareUrls.youtubeMusicSong(episode.id))
         },
