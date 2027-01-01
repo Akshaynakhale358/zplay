@@ -1398,7 +1398,7 @@ fun PlayerScreen(
             canvasLayers.Render(
                 current = currentCanvasLayer,
                 playing = isPlaying && !uiState.isLyricsVisible,
-                onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
+                onError = {},
                 modifier = artworkModifier,
             )
         }
@@ -2033,9 +2033,7 @@ fun PlayerScreen(
                                                                 canvasLayers.Render(
                                                                     current = currentCanvasLayer,
                                                                     playing = true,
-                                                                    onError = { layer ->
-                                                                        viewModel.retryMusicVideoCanvas(layer.songId, layer.url)
-                                                                    },
+                                                                    onError = {},
                                                                     modifier = modifier,
                                                                     onFrame = onFrame,
                                                                 )
@@ -2090,7 +2088,7 @@ fun PlayerScreen(
                                                 canvasLayers.Render(
                                                     current = currentCanvasLayer,
                                                     playing = true,
-                                                    onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
+                                                    onError = {},
                                                     modifier = Modifier.fillMaxSize(),
                                                 )
                                                 // Overlay controls sit along the bottom edge, so they use the vertical scrim instead.
