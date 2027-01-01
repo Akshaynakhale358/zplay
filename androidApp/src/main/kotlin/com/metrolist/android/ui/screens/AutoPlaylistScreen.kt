@@ -191,7 +191,6 @@ fun AutoPlaylistScreen(
     onBackClick: () -> Unit = {},
     onArtistClick: ((String) -> Unit)? = null,
     onAlbumClick: ((String) -> Unit)? = null,
-    onOpenDownloadQueue: () -> Unit = {},
 ) {
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
@@ -1010,14 +1009,6 @@ fun AutoPlaylistScreen(
                     aboveOrderControls =
                         if (isUploadedCollection) {
                             { UploadQueuePanel() }
-                        } else if (currentType == "downloaded") {
-                            {
-                                DownloadQueuePanel(
-                                    manager = songDownloadManager,
-                                    onSeeAll = onOpenDownloadQueue,
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                )
-                            }
                         } else {
                             null
                         },
