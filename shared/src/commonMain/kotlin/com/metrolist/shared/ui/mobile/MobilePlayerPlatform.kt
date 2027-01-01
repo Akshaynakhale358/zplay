@@ -83,7 +83,6 @@ internal class MobilePlayerPlatform(
     @Composable
     override fun rememberLyricsFilePicker(onPicked: (ByteArray?) -> Unit): () -> Unit = lyricsFilePicker(onPicked)
 
-    override val supportsVideoPlayback = false
     override val supportsCasting = supportsCasting || deviceConnect != null
 
     @Composable
@@ -140,20 +139,7 @@ internal class MobilePlayerPlatform(
         onReadyChanged: ((Boolean) -> Unit)?,
         onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
-    ) {
-        if (playbackResource != null || videoBytes != null || clips.isNotEmpty()) {
-            LaunchedEffect(url) { onError?.invoke() }
-            return
-        }
-        MobileAnimatedCoverVideo(
-            url = url,
-            headers = headers,
-            playing = playing,
-            onError = onError,
-            onReadyChanged = onReadyChanged,
-            modifier = modifier,
-        )
-    }
+    ) = Unit
 
     @Composable
     override fun PlayerMenu(
