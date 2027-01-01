@@ -3854,98 +3854,44 @@ class MusicService :
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     private suspend fun fetchPlaybackResource(
         song: SongItem,
-        wantVideo: Boolean = song.isVideoSong,
+        wantVideo: Boolean = false,
         readSpanProbe: Boolean = false,
     ): PlaybackFetchResult =
         withContext(Dispatchers.IO) {
-            val connected = PlaybackNetworkStateStore.current.connected
-            // Video mode stays on across songs, but a plain song has no video of its own, so its saved file wins.
-            val skipSavedAudio = wantVideo && connected && (song.isVideoSong || song.isPodcast)
-            cachedAudioResource(skipSavedAudio) { audioCacheManager.getCachedPlaybackResource(song, readSpanProbe = readSpanProbe) }
+            audioCacheManager.getCachedPlaybackResource(song, readSpanProbe = readSpanProbe)
                 ?.let { return@withContext PlaybackFetchResult(resource = it) }
             if (
                 Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.AUTOMATIC_ID ||
                 Settings.shared.devtoolsPlaybackClient == PlaybackClientCatalog.SABR_FIRST_ID
             ) {
                 val sessionFingerprint = GlobalYouTube.innerTube.sessionSnapshot().playbackSessionIdentityFingerprint()
-                cachedAudioResource(skipSavedAudio) {
-                    audioCacheManager.getSessionPreCachedResource(song, playbackAudioQuality(), sessionFingerprint)
-                }?.let { return@withContext PlaybackFetchResult(resource = it) }
+                audioCacheManager.getSessionPreCachedResource(song, playbackAudioQuality(), sessionFingerprint)
+                    ?.let { return@withContext PlaybackFetchResult(resource = it) }
             }
-            if (!connected && !song.isLocal && !song.id.startsWith("local_")) return@withContext PlaybackFetchResult()
-            val hints = song.toAndroidContentHints(wantVideo = wantVideo)
-            Timber.tag(MUSIC_VIDEO_TAG).d(
-                "resource resolve start videoId=%s wantVideo=%s songIsVideo=%s quality=%s maxVideoHeight=%s",
-                song.id,
-                wantVideo,
-                song.isVideoSong,
-                Settings.shared.musicVideoQuality,
-                hints.maxVideoHeight,
-            )
+            if (!PlaybackNetworkStateStore.current.connected && !song.isLocal && !song.id.startsWith("local_")) {
+                return@withContext PlaybackFetchResult()
+            }
+            val hints = song.toAndroidContentHints(wantVideo = false)
             try {
-                val resource =
-                    streamResolver.resolve(
-                        song.id,
-                        hints,
-                        playbackAudioQuality(),
-                        sourceSong = song,
-                    )
-                Timber.tag(MUSIC_VIDEO_TAG).d(
-                    "resource resolve success videoId=%s wantVideo=%s client=%s profile=%s hasVideo=%s directVideo=%s sabrVideo=%s audioItag=%s videoItag=%s videoMime=%s videoCodec=%s videoSize=%sx%s availableHeights=%s",
-                    song.id,
-                    wantVideo,
-                    resource.clientName,
-                    resource.profileId,
-                    resource.hasVideo,
-                    resource.hasDirectVideo,
-                    resource.hasSabrVideo,
-                    resource.itag,
-                    resource.videoItag,
-                    resource.videoMimeType,
-                    resource.videoCodecs,
-                    resource.videoWidth,
-                    resource.videoHeight,
-                    resource.availableVideoHeights,
-                )
-                PlaybackFetchResult(resource = resource)
-            } catch (e: CancellationException) {
-                Timber.tag(MUSIC_VIDEO_TAG).d("resource resolve cancelled videoId=%s wantVideo=%s", song.id, wantVideo)
-                throw e
-            } catch (e: Exception) {
-                Timber.tag(MUSIC_VIDEO_TAG).w(e, "resource resolve failed videoId=%s wantVideo=%s", song.id, wantVideo)
-                if (wantVideo) {
-                    cachedAudioResource(wantVideo = true, videoResolutionFailed = true) {
-                        audioCacheManager.getCachedPlaybackResource(song)
-                    }?.let { return@withContext PlaybackFetchResult(resource = it) }
-                    try {
-                        Timber.tag(MUSIC_VIDEO_TAG).d("resource audio fallback start videoId=%s", song.id)
-                        val audioResource =
-                            streamResolver.resolve(
-                                song.id,
-                                song.toAndroidContentHints(wantVideo = false),
-                                playbackAudioQuality(),
-                                sourceSong = song,
-                            )
-                        Timber.tag(MUSIC_VIDEO_TAG).d(
-                            "resource audio fallback success videoId=%s client=%s profile=%s audioItag=%s",
-                            song.id,
-                            audioResource.clientName,
-                            audioResource.profileId,
-                            audioResource.itag,
-                        )
-                        return@withContext PlaybackFetchResult(resource = audioResource)
-                    } catch (e2: CancellationException) {
-                        Timber.tag(MUSIC_VIDEO_TAG).d("resource audio fallback cancelled videoId=%s", song.id)
-                        throw e2
-                    } catch (fallbackError: Exception) {
-                        Timber.tag(MUSIC_VIDEO_TAG).w(fallbackError, "resource audio fallback failed videoId=%s", song.id)
-                    }
-                }
                 PlaybackFetchResult(
-                    failure = e,
-                    errorReason = getString(e.playbackErrorResource(Settings.shared.innerTubeCookie.isNotBlank())),
+                    resource =
+                        streamResolver.resolve(
+                            song.id,
+                            hints,
+                            playbackAudioQuality(),
+                            sourceSong = song,
+                        ),
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Timber.tag(TAG).w(error, "Audio resource resolution failed songId=%s", song.id)
+                PlaybackFetchResult(
+                    failure = error,
+                    errorReason = getString(error.playbackErrorResource(Settings.shared.innerTubeCookie.isNotBlank())),
                 )
             }
         }
