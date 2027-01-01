@@ -2453,8 +2453,7 @@ class MusicService :
                                         mapOf("reason" to failure.stage, "category" to failure.category.name),
                                     ),
                             )
-                        if (committed) videoMode.onQueuePlaybackStarted(song, fresh.hasVideo, fresh)
-                        committed
+                                        committed
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
@@ -2632,14 +2631,7 @@ class MusicService :
                 return false
             }
         }
-        val wantVideo =
-            shouldRequestQueueVideo(
-                isVideoSong = request.song.isVideoSong,
-                isVideoModeActive = Settings.shared.videoViewerVisible,
-                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                isLocal = request.song.isLocal || request.song.id.startsWith("local_"),
-                isPodcast = request.song.isPodcast,
-            )
+        val wantVideo = false
         PlaybackEventLog.info(
             PlaybackEventKind.QUEUE,
             "Android queue playback requested.",
@@ -2647,8 +2639,6 @@ class MusicService :
             details =
                 request.song.toPlaybackLogDetails() +
                     mapOf(
-                        "wantVideo" to wantVideo.toString(),
-                        "videoViewerVisible" to Settings.shared.videoViewerVisible.toString(),
                         "queueRequestId" to request.requestId.toString(),
                         "playbackPositionMs" to targetPosition.toString(),
                     ),
@@ -2681,34 +2671,11 @@ class MusicService :
                 } else {
                     null
                 }
-            val selection =
-                resolveAndroidAudioTrackSelection(
-                    sourceSong = sourceSong,
-                    positionMs = targetPosition,
-                    wantVideo = wantVideo,
-                    cachedAudio = cachedAudio,
-                    allowCounterpartLookup =
-                        canSwapToAudioCounterpart(
-                            videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                            networkConnected = PlaybackNetworkStateStore.current.connected,
-                            guestPlaybackLocked = AndroidListenTogetherManager.isGuestPlaybackLocked,
-                            mixed = player.isMixing(sourceSong),
-                        ),
-                    isCounterpartAllowed = { !BlockedContent.isBlocked(it) && !SoundProof.matches(it) },
-                    resolveMusicTrack = musicVideoResolver::resolveMusicTrack,
-                )
-            playbackSong =
-                if (selection.song.id == sourceSong.id) {
-                    selection.song
-                } else {
-                    selection.song.copy(
-                        originalQueueItemId = sourceSong.originalQueueItemId ?: sourceSong.id,
-                        playlistOccurrenceId = sourceSong.playlistOccurrenceIdentity(),
-                    )
-                }
-            playbackPosition = selection.positionMs
+            playbackSong = sourceSong
+            playbackPosition = targetPosition
+            val cachedAudio = audioCacheManager.getCachedPlaybackResource(sourceSong)
             if (!isCurrentRequest(expectedWantVideo = wantVideo)) return false
-            if (sync.isActive && playbackSong.id != sourceSong.id) {
+            if (false && sync.isActive && playbackSong.id != sourceSong.id) {
                 requestHandledBySync = true
                 return sync.intercept(
                     DcPlaybackCommand(
@@ -2733,7 +2700,7 @@ class MusicService :
                     failure = TimeoutException("Queue stream resolution exceeded its deadline"),
                 )
             var result =
-                selection.cachedAudio?.let { PlaybackFetchResult(resource = it) }
+                cachedAudio?.let { PlaybackFetchResult(resource = it) }
                     ?: resolveWithinBudget()
             if (result.resource == null && result.failure != null && wantVideo) {
                 try {
@@ -2840,9 +2807,6 @@ class MusicService :
                 val mergedSong = mergeSelectedQueueSong(playbackSong, sourceSong, currentQueueSong)
                 playbackSong = mergedSong.matchingLiveState(resource)
                 var prepareFailure: Throwable? = null
-                if (wantVideo && resource.hasVideo) {
-                    videoMode.markQueueTarget(playbackSong.id)
-                }
                 if (
                     player.prepareAndPlay(
                         song = playbackSong,
@@ -3027,12 +2991,6 @@ class MusicService :
 
         streamRecoveryVideoId = playbackSong.id.takeIf { urlRecoveryBudget != null }
         streamRecoveryBudget = urlRecoveryBudget
-        val hasVideo =
-            shouldActivateQueueVideoMode(
-                videoRequested = wantVideo,
-                resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
-            )
-        videoMode.onQueuePlaybackStarted(playbackSong, hasVideo, player.currentPlaybackResource.value)
         if (stagedShouldCommit != null) return true
         syncPlayback.onLocalTrackLoaded()
         AndroidDeviceConnect.manager.remote.localStateChanged(trackChanged = true)
