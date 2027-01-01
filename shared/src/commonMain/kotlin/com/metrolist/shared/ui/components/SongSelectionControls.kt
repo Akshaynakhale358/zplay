@@ -58,7 +58,6 @@ fun SongSelectionControls(
                         dismiss()
                         onAddToPlaylist()
                     },
-                    onDownload = null,
                     onRemove = onRemove,
                     removeLabel = removeLabel,
                     onLikeAll = {
