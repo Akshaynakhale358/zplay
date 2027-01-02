@@ -60,11 +60,9 @@ import com.metrolist.shared.playlist.setStoredPlaylistCover
 import com.metrolist.shared.playlist.updateStoredPlaylist
 import com.metrolist.shared.playlist.uploadStoredPlaylistCover
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.state.SongMetadataState
-import com.metrolist.shared.state.observeDownloadedSongIds
 import com.metrolist.shared.utils.Logger
 import com.metrolist.shared.youtube.playback.PlaybackNetworkStateStore
 import kotlinx.coroutines.CancellationException
@@ -138,8 +136,6 @@ class PlaylistViewModel(
     private val _operationState = mutableStateOf(PlaylistOperationState())
     val operationState: State<PlaylistOperationState> = _operationState
 
-    private val _downloadedSongIds = mutableStateOf<Set<String>>(emptySet())
-    val downloadedSongIds: State<Set<String>> = _downloadedSongIds
 
     private var pendingReorder: (suspend () -> Unit)? = null
     private var remoteMovePreparationGeneration = 0L
@@ -253,7 +249,6 @@ class PlaylistViewModel(
             }
         }
         loadPlaylist()
-        loadDownloadedSongIds()
     }
 
     fun loadPlaylist(
@@ -800,7 +795,7 @@ class PlaylistViewModel(
 
     private var bookmarkJob: Job? = null
 
-    fun toggleFavorite(downloadSongs: suspend (List<SongItem>) -> Unit): Job? {
+    fun toggleFavorite(): Job? {
         if (bookmarkJob?.isActive == true) return null
         val id = _playlistId.value ?: return null
         val playlist = _playlistInfo.value ?: return null
@@ -815,20 +810,7 @@ class PlaylistViewModel(
                 if (_playlistId.value != id) return@launch
                 if (result.isSuccess) {
                     _isFavorite.value = bookmarked
-                    if (bookmarked && Settings.shared.autoDownloadSavedCollections) {
-                        try {
-                            val songs =
-                                mutationMutex.withLock {
-                                    if (_playlistId.value != id) return@launch
-                                    completePage()
-                                }
-                            if (_playlistId.value == id) downloadSongs(songs)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
-                        }
-                    }
+
                 } else {
                     _operationState.value = PlaylistOperationState(message = getString(Res.string.error_unknown))
                 }
@@ -1141,14 +1123,6 @@ class PlaylistViewModel(
     ) {
         val result = applicationScope.async(Dispatchers.Main.immediate) { mutation() }
         viewModelScope.launch { onResult(result.await()) }
-    }
-
-    private fun loadDownloadedSongIds() {
-        viewModelScope.launch {
-            database.observeDownloadedSongIds().distinctUntilChanged().collect { ids ->
-                _downloadedSongIds.value = withContext(Dispatchers.Default) { ids.toSet() }
-            }
-        }
     }
 
     private suspend fun localPlaylistFor(id: String): Playlist? = findLocalPlaylist(id)

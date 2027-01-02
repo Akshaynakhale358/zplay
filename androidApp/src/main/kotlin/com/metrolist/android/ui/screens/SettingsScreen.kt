@@ -128,7 +128,6 @@ import com.metrolist.shared.settings.Settings as SharedPreferences
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit,
-    onNavigateToDownloads: () -> Unit,
     onNavigateToArtist: (String) -> Unit = {},
     initialPage: SettingsPageId? = null,
 ) {
@@ -328,13 +327,12 @@ fun SettingsScreen(
                     withContext(Dispatchers.IO) {
                         audioCacheManager.getCacheSizeBytes()
                     }
-                val downloadSize = withContext(Dispatchers.IO) { audioCacheManager.getDownloadSizeBytes() }
                 val imageCacheSize =
                     withContext(Dispatchers.IO) {
                         context.imageLoader.diskCache?.size ?: coilDir.calculateDirectorySize()
                     }
                 val animatedCoverCacheSize = withContext(Dispatchers.IO) { CanvasCache.get(context).sizeBytes() }
-                totalCacheSize = songCacheSize + imageCacheSize + downloadSize + animatedCoverCacheSize
+                totalCacheSize = songCacheSize + imageCacheSize + animatedCoverCacheSize
                 freeStorageSize = withContext(Dispatchers.IO) { StatFs(context.filesDir.path).availableBytes }
             } finally {
                 isCalculatingCacheSize = false
@@ -538,7 +536,7 @@ fun SettingsScreen(
                                 }
 
                                 SettingsPageId.STORAGE -> {
-                                    StorageSettingsScreen(onBack, onNavigateToDownloads)
+                                    StorageSettingsScreen(onBack)
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {
@@ -586,21 +584,8 @@ fun SettingsScreen(
                                 playerConnection?.applyAudioPreferences()
                             }
 
-                            SettingsChangeEffect.VIDEO_PLAYBACK -> {
-                                if (value == false) playerConnection?.setVideoMode(false)
-                            }
-
                             SettingsChangeEffect.SENTRY -> {
                                 value?.let(SentryManager::setEnabled)
-                            }
-
-                            SettingsChangeEffect.AUTO_DOWNLOAD_ON_LIKE,
-                            SettingsChangeEffect.AUTO_DOWNLOAD_SAVED_COLLECTIONS,
-                            SettingsChangeEffect.AUTO_DOWNLOAD_PLAYLIST_ADDITIONS,
-                            -> {
-                                SharedPreferences.shared.autoDownloadOnLike = false
-                                SharedPreferences.shared.autoDownloadSavedCollections = false
-                                SharedPreferences.shared.autoDownloadPlaylistAdditions = false
                             }
 
                             SettingsChangeEffect.CONTENT,

@@ -86,6 +86,5 @@ fun List<PlaylistItem>.distinctPlaylistItems(): List<PlaylistItem> = distinctBy 
 
 private fun PlaylistEntity.isSystemPlaylist(): Boolean =
     id == PlaylistEntity.LIKED_PLAYLIST_ID ||
-        id == PlaylistEntity.DOWNLOADED_PLAYLIST_ID ||
         id == PlaylistEntity.WEEKLY_MOST_PLAYLIST_ID ||
         id == PlaylistEntity.MONTHLY_MOST_PLAYLIST_ID

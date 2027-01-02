@@ -34,7 +34,6 @@ internal fun SwipeSongPreview(
     song: PlayerViewModel.QueueItemUiModel,
     coverColor: Color?,
     horizontalAlignment: Alignment.Horizontal,
-    isDownloaded: Boolean,
     modifier: Modifier = Modifier,
 ) {
     var container = coverColor ?: Color.DarkGray
@@ -61,7 +60,7 @@ internal fun SwipeSongPreview(
             modifier = Modifier.singleLineMarquee(),
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
-            song.song?.let { ItemStatusBadges(SongMetadataState.displayed(it), isDownloaded) }
+            song.song?.let { ItemStatusBadges(SongMetadataState.displayed(it), false) }
             Text(
                 text = song.artists,
                 style = MaterialTheme.typography.bodyMedium,

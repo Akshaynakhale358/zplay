@@ -61,8 +61,6 @@ import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.display.applyRefreshRatePreference
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.locale.AppLocale
-import com.metrolist.android.onboarding.OnboardingDestination
-import com.metrolist.android.onboarding.OnboardingScreen
 import com.metrolist.android.playback.PlayerConnection
 import com.metrolist.android.playback.prefetchIncomingAudio
 import com.metrolist.android.playback.resolveIncomingPlaybackSong
@@ -123,8 +121,6 @@ class MainActivity : ComponentActivity() {
         const val ACTION_SEARCH = "com.metrolist.music.action.SEARCH"
         const val ACTION_PLAYLIST_IMPORT = "com.metrolist.music.action.PLAYLIST_IMPORT"
         const val EXTRA_IMPORT_RESULT_MESSAGE = "import_result_message"
-        const val ACTION_DOWNLOADS = "com.metrolist.music.action.DOWNLOADS"
-        const val ACTION_DOWNLOADS_CANCEL_ALL = "com.metrolist.music.action.DOWNLOADS_CANCEL_ALL"
         const val ACTION_LISTEN_TOGETHER = "com.metrolist.music.action.LISTEN_TOGETHER"
         const val ACTION_LIBRARY = "com.metrolist.music.action.LIBRARY"
         const val ACTION_UPDATES = "com.metrolist.music.action.UPDATES"
@@ -266,7 +262,6 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun prepareIncomingPlayback() {
-        if (!(application as App).onboardingManager.isComplete) return
         val destination = incomingIntentState.value?.toIncomingDestination() as? IncomingDestination.PlayVideo ?: return
         lifecycleScope.launch {
             get<TokenProvider>().prewarm()
@@ -283,7 +278,7 @@ class MainActivity : ComponentActivity() {
                     )
                 prefetchIncomingAudio(
                     song = song,
-                    wantVideo = Settings.shared.videoViewerVisible,
+                    wantVideo = false,
                     canPlayLocally =
                         PlaybackNetworkStateStore.current.connected &&
                             !AndroidListenTogetherManager.isGuestPlaybackLocked && !AndroidDeviceConnect.manager.remote.isActive,

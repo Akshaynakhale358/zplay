@@ -79,7 +79,6 @@ import com.metrolist.shared.generated.resources.pause
 import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.previewThumbnailUrl
 import com.metrolist.shared.settings.MiniPlayerBackground
 import com.metrolist.shared.settings.MiniPlayerLayout
@@ -161,7 +160,6 @@ fun MiniPlayer(
         return
     }
     val isModern = settings.miniPlayerType == MiniPlayerType.MODERN
-    val isVideoSong = song.isVideoSong
     val cornerRadius = if (isModern) modernMiniPlayerHeight(LocalDensity.current) / 2 else 16.dp
 
     val background = settings.displayedMiniPlayerBackground(settings.miniPlayerType).forArtwork(song.previewThumbnailUrl)
@@ -278,49 +276,37 @@ fun MiniPlayer(
                                     val playedOutline = Path()
                                     onDrawWithContent {
                                         drawContent()
-                                        if (isVideoSong) {
-                                            drawPath(outline, trackColor, style = Stroke(strokeWidthPx))
-                                            playedOutline.reset()
-                                            measure.getSegment(0f, measure.length * progress(), playedOutline)
-                                            drawPath(playedOutline, primaryColor, style = Stroke(strokeWidthPx, cap = StrokeCap.Round))
-                                        } else {
-                                            val diameter = size.minDimension - strokeWidthPx
-                                            val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
-                                            val arcSize = Size(diameter, diameter)
+                                        val diameter = size.minDimension - strokeWidthPx
+                                        val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+                                        val arcSize = Size(diameter, diameter)
 
-                                            drawArc(
-                                                color = trackColor,
-                                                startAngle = 0f,
-                                                sweepAngle = 360f,
-                                                useCenter = false,
-                                                topLeft = topLeft,
-                                                size = arcSize,
-                                                style = Stroke(width = strokeWidthPx),
-                                            )
-                                            drawArc(
-                                                color = primaryColor,
-                                                startAngle = -90f,
-                                                sweepAngle = 360f * progress(),
-                                                useCenter = false,
-                                                topLeft = topLeft,
-                                                size = arcSize,
-                                                style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
-                                            )
-                                        }
+                                        drawArc(
+                                            color = trackColor,
+                                            startAngle = 0f,
+                                            sweepAngle = 360f,
+                                            useCenter = false,
+                                            topLeft = topLeft,
+                                            size = arcSize,
+                                            style = Stroke(width = strokeWidthPx),
+                                        )
+                                        drawArc(
+                                            color = primaryColor,
+                                            startAngle = -90f,
+                                            sweepAngle = 360f * progress(),
+                                            useCenter = false,
+                                            topLeft = topLeft,
+                                            size = arcSize,
+                                            style = Stroke(width = strokeWidthPx, cap = StrokeCap.Round),
+                                        )
                                     }
-                                }.clip(if (isVideoSong) RoundedCornerShape(6.dp) else CircleShape)
+                                }.clip(CircleShape)
                                 .semantics { contentDescription = playbackAction }
                                 .clickable(enabled = playbackEnabled, role = Role.Button, onClick = controls.onTogglePlay),
                     ) {
                         AsyncImage(
                             url = song.previewThumbnailUrl,
                             contentDescription = null,
-                            modifier =
-                                if (isVideoSong) {
-                                    Modifier.size(38.dp).clip(RoundedCornerShape(6.dp))
-                                } else {
-                                    Modifier.size(38.dp).clip(CircleShape)
-                                },
+                            modifier = Modifier.size(38.dp).clip(CircleShape),
                             contentScale = ContentScale.Crop,
                         )
 
@@ -333,13 +319,7 @@ fun MiniPlayer(
                         } else if (!isPlaying) {
                             Box(
                                 modifier =
-                                    (
-                                        if (isVideoSong) {
-                                            Modifier.size(38.dp).clip(RoundedCornerShape(6.dp))
-                                        } else {
-                                            Modifier.size(38.dp).clip(CircleShape)
-                                        }
-                                    ).background(Color.Black.copy(alpha = 0.35f)),
+                                    Modifier.size(38.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.35f)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(

@@ -99,7 +99,7 @@ internal class IosPlaybackCache(
         // Googlevideo throttles ranges above about 10 MiB to near real time, and AVPlayer asks for the whole file,
         // so long direct files never become ready. Captures fetch 1 MiB ranges, so every direct file streams
         // through one even when the song cache is off or too small to keep it.
-        if ((!resource.isSabr && (!resource.isDirectFile || !isTrustedAudioDownloadUrl(resource.url))) ||
+        if ((!resource.isSabr && (!resource.isDirectFile || !isTrustedPlaybackAudioUrl(resource.url))) ||
             (!remuxOpus && !isIosPlayableAudioMimeType(resource.mimeType))
         ) {
             return null
@@ -132,7 +132,7 @@ internal class IosPlaybackCache(
                 else -> MAX_CAPTURE_BYTES
             }
         val captureDirectory = runCatching { initializedDirectory }.getOrNull() ?: return null
-        if (knownLength != null && knownLength !in MINIMUM_AUDIO_BYTES..fileLimit) return null
+        if (knownLength != null && knownLength !in MINIMUM_PLAYBACK_AUDIO_BYTES..fileLimit) return null
         var reservation: Long
         while (true) {
             val pending = captures.sumOf { it.pendingBytes }
@@ -140,7 +140,7 @@ internal class IosPlaybackCache(
             // The per-file limit must not cap other captures, or one long track would lock out the next song.
             val reserved = captures.sumOf { it.reservation }
             reservation = knownLength ?: minOf(fileLimit, MAX_CAPTURE_BYTES - reserved, available)
-            if (captures.size < 4 && reservation in MINIMUM_AUDIO_BYTES..fileLimit &&
+            if (captures.size < 4 && reservation in MINIMUM_PLAYBACK_AUDIO_BYTES..fileLimit &&
                 reserved <= MAX_CAPTURE_BYTES - reservation && available >= reservation
             ) {
                 break
@@ -309,7 +309,7 @@ internal class IosPlaybackCapture(
         scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
             runCatching {
                 val size = source.information().second
-                require(size in MINIMUM_AUDIO_BYTES..IOS_OPUS_MAX_INPUT_BYTES) { "Opus input exceeds the remux buffer limit" }
+                require(size in MINIMUM_PLAYBACK_AUDIO_BYTES..IOS_OPUS_MAX_INPUT_BYTES) { "Opus input exceeds the remux buffer limit" }
                 source.copyComplete { _, _ -> }
                 val input = ByteArray(size.toInt())
                 var offset = 0

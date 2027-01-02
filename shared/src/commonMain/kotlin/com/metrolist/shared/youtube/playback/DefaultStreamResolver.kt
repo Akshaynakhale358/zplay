@@ -23,9 +23,6 @@ import com.metrolist.shared.api.YouTubeResponseParser.asObject
 import com.metrolist.shared.api.YouTubeResponseParser.primitiveText
 import com.metrolist.shared.api.bodyLimited
 import com.metrolist.shared.api.isLivePlayerResponse
-import com.metrolist.shared.api.musicvideo.CounterpartPositionMap
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
-import com.metrolist.shared.api.musicvideo.MusicVideoResult
 import com.metrolist.shared.auth.isDelegationInstallationOf
 import com.metrolist.shared.auth.musicMembership
 import com.metrolist.shared.deviceconnect.DeviceCrypto
@@ -33,7 +30,6 @@ import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.isLive
 import com.metrolist.shared.model.isPodcast
 import com.metrolist.shared.model.isUploadedType
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.network.bodyAsTextLimited
 import com.metrolist.shared.network.createHttpClient
 import com.metrolist.shared.playback.PlaybackClientStats
@@ -103,7 +99,6 @@ class DefaultStreamResolver(
     private val tokenProvider: TokenProvider? = null,
     private val clientHealthTracker: ClientHealthTracker = ClientHealthTracker(),
     private val playerConfigRefresh: suspend () -> Boolean = { false },
-    private val musicVideoResolver: MusicVideoResolver? = null,
     private val resolveTimeoutMs: Long = DEFAULT_RESOLVE_TIMEOUT_MS,
     private val networkState: () -> PlaybackNetworkState = { PlaybackNetworkStateStore.current },
     networkStateFlow: StateFlow<PlaybackNetworkState>? = PlaybackNetworkStateStore.state,
@@ -441,7 +436,11 @@ class DefaultStreamResolver(
         excludedProfiles: Set<String>,
     ): PlaybackResource {
         val uploaded = requestedHints.isUploaded == true || sourceSong?.isUploaded == true || isUploadedType(sourceSong?.musicVideoType)
-        val hints = if (uploaded) requestedHints.copy(isUploaded = true, wantVideo = false) else requestedHints
+        val hints =
+            requestedHints.copy(
+                isUploaded = if (uploaded) true else requestedHints.isUploaded,
+                wantVideo = false,
+            )
         if (preferLocal && (!hints.wantVideo || !networkState().connected) && hints.playbackClientOverrideId == null) {
             localAudioSource?.resolve(videoId, sourceSong)?.let { return it }
         }
@@ -722,67 +721,11 @@ class DefaultStreamResolver(
                 },
         )
 
-        val extractVideoId: String
-        var counterpartSource: String? = null
-        var counterpartPositionMap: CounterpartPositionMap? = null
-        var extractWantVideo: Boolean = hints.wantVideo
-        val shouldLookupMv =
-            hints.wantVideo &&
-                sourceSong != null &&
-                !sourceSong.isVideoSong &&
-                !sourceSong.isLocal &&
-                !sourceSong.isPodcast &&
-                musicVideoResolver != null
-        if (shouldLookupMv) {
-            YtLogger.d(TAG, "resolving music video counterpart type=${sourceSong.musicVideoType}")
-            val mvResult =
-                try {
-                    musicVideoResolver.resolveMusicVideo(sourceSong)
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    YtLogger.w(TAG, "music video lookup failed type=${e::class.simpleName ?: "unknown"}")
-                    MusicVideoResult.Error
-                }
-            when (mvResult) {
-                is MusicVideoResult.Found -> {
-                    YtLogger.d(TAG, "resolved music video counterpart source=${mvResult.source}")
-                    extractVideoId = mvResult.videoId
-                    counterpartSource = mvResult.source.displayName
-                    counterpartPositionMap = mvResult.positionMap
-                }
-
-                is MusicVideoResult.NotFound, is MusicVideoResult.Error -> {
-                    YtLogger.d(
-                        TAG,
-                        "no counterpart music video found in video mode, falling back to audio stream",
-                    )
-                    extractVideoId = videoId
-                    counterpartSource = null
-                    extractWantVideo = false
-                }
-            }
-        } else {
-            extractVideoId = videoId
-            if (sourceSong?.isVideoSong == true) {
-                counterpartSource = "Direct Video Track"
-            } else if (sourceSong != null && !sourceSong.isVideoSong && hints.wantVideo && !sourceSong.isPodcast) {
-                extractWantVideo = false
-            }
-        }
 
         val isLive = (hints.isLive == true || sourceSong?.isLive == true) && sourceSong?.duration?.let { it > 0L } != true
         if (isLive) {
             val hlsResource =
-                resolveHlsStream(
-                    videoId,
-                    extractVideoId,
-                    extractWantVideo,
-                    counterpartSource,
-                    hints.maxVideoHeight,
-                    counterpartPositionMap,
-                    sourceSong?.duration,
-                )
+                resolveHlsStream(videoId, sourceSong?.duration)
             if (hlsResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve HLS stream success client=${hlsResource.clientName} elapsed=${elapsed}ms")
@@ -808,8 +751,8 @@ class DefaultStreamResolver(
                 Settings.shared.devtoolsPlaybackClient != YouTubeClient.ANDROID.clientName
         val extractHints =
             hints.copy(
-                wantVideo = extractWantVideo,
-                isUploaded = if (extractVideoId != videoId) false else hints.isUploaded,
+                wantVideo = false,
+                isUploaded = hints.isUploaded,
                 isLive = hints.isLive.takeUnless { isLive },
                 playbackClientOverrideId = hints.playbackClientOverrideId.takeUnless { liveOverride },
             )
@@ -842,7 +785,7 @@ class DefaultStreamResolver(
         ): ExtractedStream? =
             try {
                 extractor
-                    .extract(extractVideoId, retryHints, exclusions, audioQuality)
+                    .extract(videoId, retryHints, exclusions, audioQuality)
                     .also { PlaybackClientStats.recordAttempts(it?.streamDiagnostics) }
             } catch (error: StreamResolveException) {
                 PlaybackClientStats.recordAttempts(error.diagnostics)
@@ -997,15 +940,7 @@ class DefaultStreamResolver(
             )
                 ?: run {
                     val hlsResource =
-                        resolveHlsStream(
-                            videoId,
-                            extractVideoId,
-                            extractWantVideo,
-                            counterpartSource,
-                            hints.maxVideoHeight,
-                            counterpartPositionMap,
-                            sourceSong?.duration,
-                        )
+                        resolveHlsStream(videoId, sourceSong?.duration)
                     if (hlsResource != null) {
                         val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                         YtLogger.d(
@@ -1044,15 +979,7 @@ class DefaultStreamResolver(
                 }
         if (isLiveStreamUrl(stream.audioUrl)) {
             val hlsResource =
-                resolveHlsStream(
-                    videoId,
-                    extractVideoId,
-                    extractWantVideo,
-                    counterpartSource,
-                    hints.maxVideoHeight,
-                    counterpartPositionMap,
-                    stream.finiteDurationSeconds ?: sourceSong?.duration,
-                )
+                resolveHlsStream(videoId, stream.finiteDurationSeconds ?: sourceSong?.duration)
             if (hlsResource != null) {
                 val elapsed = Clock.System.now().toEpochMilliseconds() - startTime
                 YtLogger.d(TAG, "resolve HLS stream fallback success client=${hlsResource.clientName} elapsed=${elapsed}ms")
@@ -1085,14 +1012,11 @@ class DefaultStreamResolver(
                 "profile=${stream.profileId} itag=${stream.itag} videoItag=${stream.videoItag ?: "none"} elapsed=${elapsed}ms",
         )
 
-        // Keep the queue audio ID as the resource identity even when extracting its music-video counterpart.
+        // Keep the queue song ID as the resource identity for the resolved audio stream.
         val resourceSessionFingerprint = playbackSessionFingerprint()
         val attestationReported = atomic(false)
         val resource =
             stream.toPlaybackResource(videoId, sourceSong?.duration, confirmedLive = false, hints.isLive != false).copy(
-                counterpartSource = counterpartSource,
-                musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
-                musicVideoPositionMap = counterpartPositionMap.takeIf { extractVideoId != videoId },
                 onSabrAttestationPending =
                     if (stream.sabrBootstrap != null) {
                         {
@@ -1164,17 +1088,12 @@ class DefaultStreamResolver(
 
     private suspend fun resolveHlsStream(
         videoId: String,
-        extractVideoId: String,
-        extractWantVideo: Boolean,
-        counterpartSource: String?,
-        maxVideoHeight: Int?,
-        counterpartPositionMap: CounterpartPositionMap?,
         sourceDurationSeconds: Long?,
     ): PlaybackResource? =
         try {
             val response =
                 innerTube
-                    .player(YouTubeClient.ANDROID, extractVideoId)
+                    .player(YouTubeClient.ANDROID, videoId)
                     .bodyLimited<JsonObject>(PLAYER_NEXT_RESPONSE_LIMIT)
             val hlsUrl =
                 response["streamingData"]
@@ -1192,12 +1111,7 @@ class DefaultStreamResolver(
                     ?: sourceDurationSeconds?.takeIf { it > 0L }
             val isLive = response.isLivePlayerResponse(sourceDurationSeconds)
             if (hlsUrl != null) {
-                var resolvedAudioUrl = hlsUrl
-                var resolvedVideoUrl = if (extractWantVideo) hlsUrl else null
-                var resolvedWidth: Int? = null
-                var resolvedHeight: Int? = null
-                var resolvedBitrate: Long? = null
-
+                var audioUrl = hlsUrl
                 try {
                     val manifestText =
                         withTimeoutOrNull(4000.milliseconds) {
@@ -1213,41 +1127,28 @@ class DefaultStreamResolver(
                         }
                     if (!manifestText.isNullOrBlank()) {
                         val variants = parseHlsMasterPlaylist(hlsUrl, manifestText)
-                        if (variants.isNotEmpty()) {
-                            val sorted =
-                                variants.sortedWith(
-                                    compareByDescending<HlsStreamVariant> { it.height }
-                                        .thenByDescending { it.bandwidth },
-                                )
-                            val chosenVideo =
-                                if (maxVideoHeight != null) {
-                                    sorted.firstOrNull { it.height <= maxVideoHeight } ?: sorted.last()
-                                } else {
-                                    sorted.firstOrNull { it.height <= 1080 } ?: sorted.first()
-                                }
-                            val chosenAudio = sorted.firstOrNull { it.height in 360..720 } ?: chosenVideo
-
-                            resolvedAudioUrl = chosenAudio.url
-                            resolvedVideoUrl = chosenVideo.url
-                            resolvedWidth = chosenVideo.width
-                            resolvedHeight = chosenVideo.height
-                            resolvedBitrate = chosenVideo.bandwidth
-
-                            YtLogger.d(
-                                TAG,
-                                "Resolved HLS stream variants: " +
-                                    "video=${chosenVideo.width}x${chosenVideo.height}@${chosenVideo.bandwidth}bps " +
-                                    "audio=${chosenAudio.width}x${chosenAudio.height}",
-                            )
+                        val audioOnlyVariant =
+                            variants.firstOrNull { variant ->
+                                variant.height == 0 &&
+                                    variant.codecs.contains("mp4a", ignoreCase = true) &&
+                                    listOf("avc1", "av01", "vp09", "hvc1").none { codec ->
+                                        variant.codecs.contains(codec, ignoreCase = true)
+                                    }
+                            }
+                        if (audioOnlyVariant != null) {
+                            audioUrl = audioOnlyVariant.url
+                            YtLogger.d(TAG, "Resolved audio-only HLS variant bandwidth=${audioOnlyVariant.bandwidth}bps")
+                        } else if (variants.isNotEmpty()) {
+                            YtLogger.d(TAG, "No audio-only HLS variant advertised; keeping master manifest for audio track selection")
                         }
                     }
-                } catch (e: Exception) {
-                    YtLogger.w(TAG, "Failed to resolve HLS variant: ${e::class.simpleName ?: "unknown"}")
+                } catch (error: Exception) {
+                    YtLogger.w(TAG, "Failed to resolve audio HLS variant: ${error::class.simpleName ?: "unknown"}")
                 }
 
                 PlaybackResource(
                     videoId = videoId,
-                    url = resolvedAudioUrl,
+                    url = audioUrl,
                     headers = mapOf("User-Agent" to YouTubeClient.ANDROID.userAgent),
                     loudnessDb = null,
                     expiresAt = null,
@@ -1257,21 +1158,14 @@ class DefaultStreamResolver(
                     durationSeconds = durationSeconds.takeUnless { isLive },
                     isLive = isLive,
                     requireBoundedRange = false,
-                    videoUrl = resolvedVideoUrl.takeIf { extractWantVideo },
-                    videoWidth = resolvedWidth,
-                    videoHeight = resolvedHeight,
-                    videoBitrate = resolvedBitrate?.toInt(),
-                    counterpartSource = counterpartSource,
-                    musicVideoId = if (extractVideoId != videoId) extractVideoId else null,
-                    musicVideoPositionMap = counterpartPositionMap.takeIf { extractVideoId != videoId },
                 )
             } else {
                 null
             }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            YtLogger.w(TAG, "Android HLS stream resolution failed type=${e::class.simpleName ?: "unknown"}")
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            YtLogger.w(TAG, "Android HLS audio resolution failed type=${error::class.simpleName ?: "unknown"}")
             null
         }
 

@@ -21,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import com.metrolist.android.LocalMiniPlayerBottomInset
 import com.metrolist.android.playback.LocalPlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.PodcastMenu
 import com.metrolist.android.utils.shareText
 import com.metrolist.shared.api.podcastLoadErrorMessage
@@ -60,8 +58,6 @@ fun PodcastScreen(
     val context = LocalContext.current
     val playerConnection = LocalPlayerConnection.current
     val database: MusicDatabase = koinInject()
-    val downloadManager: SongDownloadManager = koinInject()
-    val requireDownloadPermission = rememberDownloadPermissionGate()
     // The pager belongs to the account it started with, so a retry after signing in needs a new one.
     var loadAttempt by remember(podcastId) { mutableIntStateOf(0) }
     val pager =
@@ -189,11 +185,6 @@ fun PodcastScreen(
             },
             onPlayNext = { playerConnection?.addToQueue(it.toSongItem(currentPage?.podcast?.title), playNext = true) },
             onAddToQueue = { playerConnection?.addToQueue(it.toSongItem(currentPage?.podcast?.title)) },
-            onDownload = { episode ->
-                requireDownloadPermission {
-                    scope.launch { downloadManager.download(episode.toSongItem(currentPage?.podcast?.title)) }
-                }
-            },
             onShare = { episode ->
                 context.shareText(ShareUrls.youtubeMusicSong(episode.id))
             },

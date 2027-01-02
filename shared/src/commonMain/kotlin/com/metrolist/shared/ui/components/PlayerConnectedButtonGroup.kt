@@ -120,7 +120,7 @@ fun PlayerConnectedButtonGroup(
                     checked = repeatMode != RepeatMode.OFF,
                 )
             },
-            onCastClick?.takeIf { !LocalIsTv.current && Settings.shared.isPlayerCastButtonVisible }?.let {
+            onCastClick?.takeIf { !LocalIsTv.current && false }?.let {
                 PlayerControlAction(
                     icon = MetrolistIcons.Outlined.Cast,
                     contentDescription = stringResource(Res.string.cast),

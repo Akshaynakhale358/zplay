@@ -18,7 +18,6 @@ import com.metrolist.shared.auth.hasSupportedYouTubeAuthCookie
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.matchesNormalizedMetadata
 import com.metrolist.shared.db.entities.CachedAudioEntity
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.db.entities.Playlist
 import com.metrolist.shared.db.entities.PlaylistEntity
 import com.metrolist.shared.db.entities.toSongItem
@@ -90,7 +89,6 @@ internal object AutomotiveMediaIds {
     const val COLLECTIONS = "auto:collections"
     const val HISTORY = "auto:history"
     const val LIKED = "auto:liked"
-    const val DOWNLOADS = "auto:downloads"
     const val TOP = "auto:top"
     const val CACHED = "auto:cached"
     const val UPLOADED = "auto:uploaded"
@@ -102,7 +100,7 @@ internal object AutomotiveMediaIds {
     const val PODCASTS = "auto:podcasts"
     const val PINNED_PLAYLISTS = "auto:pinned-playlists"
 
-    val autoPlaylists = setOf(LIKED, DOWNLOADS, TOP, CACHED, UPLOADED, PODCASTS)
+    val autoPlaylists = setOf(LIKED, TOP, CACHED, UPLOADED, PODCASTS)
 
     private const val SHUFFLE_SUFFIX = "/__shuffle__"
 
@@ -112,7 +110,7 @@ internal object AutomotiveMediaIds {
         mediaId.takeIf { it.endsWith(SHUFFLE_SUFFIX) }?.removeSuffix(SHUFFLE_SUFFIX)?.takeIf(::supportsShuffle)
 
     fun supportsShuffle(parentId: String): Boolean =
-        parentId == LIKED || parentId == DOWNLOADS ||
+        parentId == LIKED ||
             albumId(parentId) != null || localPlaylistId(parentId) != null || youtubePlaylistId(parentId) != null
 
     private const val SEARCH_PREFIX = "auto:search:"
@@ -462,7 +460,7 @@ internal class AutomotiveMediaLibrary(
         val complete: Boolean,
     )
 
-    // Keep online rankings across disconnects. Offline searches recheck downloads on each new first page.
+    // Keep online rankings across disconnects. Offline searches recheck the local library on each new first page.
     private class SearchSession(
         val identity: List<String>,
     ) {
@@ -601,7 +599,6 @@ internal class AutomotiveMediaLibrary(
                 folder(AutomotiveMediaIds.HOME, context.getString(R.string.home)),
                 folder(AutomotiveMediaIds.HISTORY, context.getString(R.string.history)),
                 folder(AutomotiveMediaIds.LIKED, context.getString(R.string.liked_songs)),
-                folder(AutomotiveMediaIds.DOWNLOADS, context.getString(R.string.downloads)),
                 folder(AutomotiveMediaIds.TOP, context.getString(R.string.my_top_100)),
                 folder(AutomotiveMediaIds.CACHED, context.getString(R.string.cached_playlist)),
                 folder(AutomotiveMediaIds.UPLOADED, context.getString(R.string.uploaded_playlist_name)),
@@ -684,10 +681,6 @@ internal class AutomotiveMediaLibrary(
 
                 AutomotiveMediaIds.LIKED -> {
                     autoPlaylistSongs(AutomotiveAutoPlaylist.LIKED).map(::song)
-                }
-
-                AutomotiveMediaIds.DOWNLOADS -> {
-                    autoPlaylistSongs(AutomotiveAutoPlaylist.DOWNLOADED).map(::song)
                 }
 
                 AutomotiveMediaIds.TOP -> {
@@ -995,9 +988,9 @@ internal class AutomotiveMediaLibrary(
             val candidates = songSearch.await()
             val localItems = offlineItems.await()
             val songMatches = candidates?.songs.orEmpty()
-            // A download can be newer than the cached search candidates.
-            val downloads = localItems.filterIsInstance<SongItem>()
-            val matches = if (downloads.isEmpty()) songMatches else (songMatches + downloads).distinctBy { it.id }
+            // A local library item can be newer than the cached search candidates.
+            val localSongs = localItems.filterIsInstance<SongItem>()
+            val matches = if (localSongs.isEmpty()) songMatches else (songMatches + localSongs).distinctBy { it.id }
             val songs = playableSongs(filterSongs(matches))
             val remoteArtists = (artistPage.await()?.items ?: localItems).filterIsInstance<ArtistItem>()
             val remoteAlbums = (albumPage.await()?.items ?: localItems).filterIsInstance<AlbumItem>()
@@ -2169,9 +2162,7 @@ internal class AutomotiveMediaLibrary(
                 }
             }
 
-            AutomotiveAutoPlaylist.DOWNLOADED -> {
-                downloadedSongs()
-            }
+            AutomotiveAutoPlaylist.DOWNLOADED -> emptyList()
 
             AutomotiveAutoPlaylist.TOP -> {
                 database
@@ -2222,31 +2213,6 @@ internal class AutomotiveMediaLibrary(
         return entries.filter { it.songId in available }
     }
 
-    private suspend fun downloadedSongs(): List<SongItem> {
-        val cached =
-            availableAudio(
-                database
-                    .dao()
-                    .cachedAudioByKind(KIND_DOWNLOAD)
-                    .first(),
-            )
-        if (cached.isEmpty()) return emptyList()
-        val localSongs = database.dao().getSongsByIds(cached.map { it.songId }).associateBy { it.id }
-        return cached.map { entry ->
-            localSongs[entry.songId]?.toSongItem()
-                ?: SongItem(
-                    id = entry.songId,
-                    title = entry.title,
-                    thumbnail = entry.thumbnailUrl,
-                    artists =
-                        entry.artist
-                            .takeIf { it.isNotBlank() }
-                            ?.let { listOf(ArtistTiny(null, it)) }
-                            .orEmpty(),
-                    album = entry.album?.let { AlbumTiny(null, it) },
-                )
-        }
-    }
 
     private suspend fun remotePlaylistChildren(
         playlistId: String,
@@ -2682,7 +2648,7 @@ internal class AutomotiveMediaLibrary(
             AutomotivePlaylistSource.AUTO -> {
                 when (AutomotiveAutoPlaylist.fromId(playlist.id)) {
                     AutomotiveAutoPlaylist.LIKED -> AutomotiveMediaIds.LIKED
-                    AutomotiveAutoPlaylist.DOWNLOADED -> AutomotiveMediaIds.DOWNLOADS
+                    AutomotiveAutoPlaylist.DOWNLOADED -> return null
                     AutomotiveAutoPlaylist.TOP -> AutomotiveMediaIds.TOP
                     AutomotiveAutoPlaylist.CACHED -> AutomotiveMediaIds.CACHED
                     AutomotiveAutoPlaylist.UPLOADED -> AutomotiveMediaIds.UPLOADED
@@ -2715,7 +2681,6 @@ internal class AutomotiveMediaLibrary(
                             context,
                             artwork ?: libraryArtwork(
                                 when (mediaId) {
-                                    AutomotiveMediaIds.DOWNLOADS -> AutomotiveAutoPlaylist.DOWNLOADED.id
                                     AutomotiveMediaIds.TOP -> AutomotiveAutoPlaylist.TOP.id
                                     else -> mediaId
                                 },

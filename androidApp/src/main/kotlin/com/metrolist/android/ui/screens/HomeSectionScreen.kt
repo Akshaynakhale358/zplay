@@ -45,7 +45,6 @@ import com.metrolist.shared.model.HomeSection
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.model.YTItem
 import com.metrolist.shared.model.isAvailableOffline
-import com.metrolist.shared.model.isVideoShelf
 import com.metrolist.shared.settings.BlockedContent
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.screens.BrowseContent
@@ -160,7 +159,6 @@ fun HomeSectionScreen(
                 scope,
                 onNavigateToBrowse,
                 queue.filter(isItemEnabled),
-                startVideo = visiblePage.sections.any { item in it.items && it.items.isVideoShelf() },
             )
         },
         onItemLongClick = { selectedMenuItem = it },
@@ -177,7 +175,7 @@ fun HomeSectionScreen(
             if (showSongActions) {
                 {
                     HomeSectionActions(
-                        onPlayAll = { playerConnection?.playQueue(songs, queueTitle = title, startVideo = false) },
+                        onPlayAll = { playerConnection?.playQueue(songs, queueTitle = title) },
                         onShuffle = { playerConnection?.shuffleQueue(songs, queueTitle = title) },
                     )
                 }

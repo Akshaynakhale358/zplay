@@ -6,7 +6,6 @@
 package com.metrolist.shared.api.lyrics
 
 import androidx.compose.ui.text.style.TextAlign
-import com.metrolist.shared.api.musicvideo.MusicVideoMatcher
 import com.metrolist.shared.model.AgentInfo
 import com.metrolist.shared.model.AgentType
 import com.metrolist.shared.model.LyricsEntry
@@ -71,8 +70,8 @@ object LyricsUtils {
         songTitle: String,
         songArtist: String,
     ): Boolean =
-        MusicVideoMatcher.normalizeTitle(queryTitle) != MusicVideoMatcher.normalizeTitle(songTitle) ||
-            MusicVideoMatcher.normalizeName(queryArtist) != MusicVideoMatcher.normalizeName(songArtist)
+        normalizeLyricsText(queryTitle) != normalizeLyricsText(songTitle) ||
+            normalizeLyricsText(queryArtist) != normalizeLyricsText(songArtist)
 
     fun lyricsArtistsMatch(
         requestedArtist: String,
@@ -83,13 +82,13 @@ object LyricsUtils {
         if (requested.isEmpty() || result.isEmpty()) return true
         // Romanized and native-script spellings of one artist cannot be compared by spelling.
         if ((requested + result).any { name -> name.any { it.isLetter() && it.code > LAST_LATIN_LETTER } }) return true
-        return requested.any { name -> result.any { MusicVideoMatcher.levenshteinSimilarity(name, it) >= ARTIST_NAME_SIMILARITY } }
+        return requested.any { name -> result.any { lyricsLevenshteinSimilarity(name, it) >= ARTIST_NAME_SIMILARITY } }
     }
 
     private fun lyricsArtistNames(artist: String): Set<String> =
         artist
             .split(ARTIST_SEPARATOR)
-            .map { MusicVideoMatcher.normalizeName(it).removePrefix("the ").trim() }
+            .map { normalizeLyricsText(it).removePrefix("the ").trim() }
             .filter { it.isNotEmpty() }
             .toSet()
 
@@ -255,4 +254,32 @@ internal fun lyricsTimingKind(entries: List<LyricsEntry>): LyricsTimingKind {
             lines.any { it.time != lines.first().time }
         }
     return if (hasLineTiming) LyricsTimingKind.LINE_SYNCED else LyricsTimingKind.UNSYNCED
+}
+
+
+private fun normalizeLyricsText(value: String): String =
+    buildString {
+        value.lowercase().forEach { character ->
+            append(if (character.isLetterOrDigit()) character else ' ')
+        }
+    }.trim().replace(Regex("\\s+"), " ")
+
+private fun lyricsLevenshteinSimilarity(first: String, second: String): Double {
+    if (first.isEmpty() && second.isEmpty()) return 1.0
+    if (first.isEmpty() || second.isEmpty()) return 0.0
+    var previous = IntArray(second.length + 1) { it }
+    for (i in first.indices) {
+        val current = IntArray(second.length + 1)
+        current[0] = i + 1
+        for (j in second.indices) {
+            val substitutionCost = if (first[i] == second[j]) 0 else 1
+            current[j + 1] = minOf(
+                current[j] + 1,
+                previous[j + 1] + 1,
+                previous[j] + substitutionCost,
+            )
+        }
+        previous = current
+    }
+    return 1.0 - previous[second.length].toDouble() / maxOf(first.length, second.length)
 }

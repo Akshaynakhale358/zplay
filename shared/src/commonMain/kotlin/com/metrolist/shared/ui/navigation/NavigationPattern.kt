@@ -8,7 +8,7 @@ fun navigationPattern(
 ): NavigationPattern =
     when {
         destination is Screen.Album && source != null &&
-            source != Screen.Library && source != Screen.Downloads && source !is Screen.AutoPlaylist &&
+            source != Screen.Library && source !is Screen.AutoPlaylist &&
             !(source is Screen.Playlist && source.id.startsWith("LP")) -> NavigationPattern.Expressive
 
         source is Screen.Artist && destination is Screen.AboutArtist && source.id == destination.id -> NavigationPattern.Expressive

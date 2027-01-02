@@ -63,7 +63,6 @@ class RemoteApi(
     private val database: MusicDatabase,
     private val repository: YouTubeRepository,
     playback: PlaybackController,
-    downloads: ApiDownloads,
     lyrics: LyricsRepository,
 ) {
     private val importManager = PlaylistImportManager(database, repository)
@@ -182,7 +181,6 @@ class RemoteApi(
             ) +
                 PlaybackOperations(database, repository, playback) { playlistSongs(requirePlaylist(it)) }.list +
                 LibraryOperations(database, repository, playback, lyrics).list +
-                DownloadOperations(database, repository, downloads).list +
                 SettingOperations(Settings.shared).list,
         )
 

@@ -132,7 +132,6 @@ fun HomeScreen(
     onNavigateToRecognition: () -> Unit = {},
     onNavigateToWrapped: () -> Unit = {},
     onNavigateToBrowse: (String, String?, String) -> Unit = { _, _, _ -> },
-    onNavigateToVideoBrowse: (String, String?, String) -> Unit = onNavigateToBrowse,
     onNavigateToHomeSection: (HomeShelf) -> Unit = {},
     onNavigateToLibrary: (LibraryFilterType?) -> Unit = {},
     floatingActionsBottomInset: State<Dp>,
@@ -260,7 +259,6 @@ fun HomeScreen(
     val currentOnNavigateToPlaylist by rememberUpdatedState(onNavigateToPlaylist)
     val currentOnNavigateToPodcast by rememberUpdatedState(onNavigateToPodcast)
     val currentOnNavigateToBrowse by rememberUpdatedState(onNavigateToBrowse)
-    val currentOnNavigateToVideoBrowse by rememberUpdatedState(onNavigateToVideoBrowse)
     val sharedText = homeContentText()
     val currentSharedText by rememberUpdatedState(sharedText)
     val onHomeItemClick: (YTItem) -> Unit =
@@ -275,18 +273,7 @@ fun HomeScreen(
                     currentPlayerConnection,
                     scope,
                     currentOnNavigateToBrowse,
-                    startVideo = false,
                 )
-            }
-        }
-    val onVideoItemClick: (YTItem) -> Unit =
-        remember(scope) {
-            { item ->
-                when (item) {
-                    is SongItem -> playSong(item, currentPlayerConnection, scope)
-                    is BrowseItem -> currentOnNavigateToVideoBrowse(item.id, item.params, item.title)
-                    else -> Unit
-                }
             }
         }
     val onSpeedDialItemClick: (YTItem) -> Unit =
@@ -323,7 +310,6 @@ fun HomeScreen(
             shelfCache = viewModel.shared.shelfCache,
             onLoadMore = viewModel.shared::loadMoreSections,
             text = sharedText,
-            onVideoItemClick = onVideoItemClick,
             onItemClick = onHomeItemClick,
             onSpeedDialItemClick = onSpeedDialItemClick,
             onItemLongClick = onItemLongClick,

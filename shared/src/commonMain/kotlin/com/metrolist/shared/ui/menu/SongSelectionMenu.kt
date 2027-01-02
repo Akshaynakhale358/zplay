@@ -32,13 +32,11 @@ fun songSelectionMenuModel(
     songs: List<SongItem>,
     onDismiss: () -> Unit,
     isGuest: Boolean = false,
-    downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
     onRemove: (() -> Unit)? = null,
     removeLabel: String? = null,
     onLikeAll: (() -> Unit)? = null,
@@ -87,7 +85,6 @@ fun songSelectionMenuModel(
         listOf(
             if (isGuest) emptyList() else queueActions(onDismiss, onPlayNext, onAddToQueue),
             listOfNotNull(
-                downloadAction(downloadState, 0, false, onDismiss, onDownload),
                 onRemove?.let {
                     action(MetrolistIcons.Outlined.Delete, removeLabel ?: removeFromPlaylistLabel, onDismiss, it)
                 },

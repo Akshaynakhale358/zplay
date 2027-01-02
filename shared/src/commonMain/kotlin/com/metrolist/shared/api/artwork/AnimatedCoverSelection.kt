@@ -24,7 +24,7 @@ enum class CanvasContentSource {
     ;
 
     companion object {
-        val defaultOrder = listOf(YOUTUBE_MUSIC_VIDEO, SPOTIFY_CANVAS, APPLE_MUSIC)
+        val defaultOrder = listOf(SPOTIFY_CANVAS, APPLE_MUSIC)
 
         fun parseOrder(csv: String): List<CanvasContentSource> {
             val parsed = csv.split(",").mapNotNull { token -> entries.find { it.name == token.trim() } }

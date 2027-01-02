@@ -494,7 +494,6 @@ internal fun ArtworkSwipeBox(
     nextArtworkUrl: String?,
     previousSong: PlayerViewModel.QueueItemUiModel?,
     nextSong: PlayerViewModel.QueueItemUiModel?,
-    downloadedSongIds: Set<String>,
     trackKey: String?,
     trackArtworkUrl: String?,
     replacementArtworkReady: Boolean,
@@ -597,7 +596,6 @@ internal fun ArtworkSwipeBox(
                 coverColor,
                 // Text hugs the card's outer corner.
                 horizontalAlignment = if (side < 0) AbsoluteAlignment.Right else AbsoluteAlignment.Left,
-                isDownloaded = song.song?.id in downloadedSongIds,
                 modifier =
                     Modifier
                         .align(if (side < 0) AbsoluteAlignment.BottomRight else AbsoluteAlignment.BottomLeft)
@@ -1195,7 +1193,7 @@ fun PlayerScreen(
     val windowSize = LocalWindowInfo.current.containerSize
     val isLandscape = windowSize.width > windowSize.height
     val isImmersive = Settings.shared.immersivePlayer
-    val allowArtworkExpansion = !isImmersive || !isLandscape || uiState.isVideoModeActive
+    val allowArtworkExpansion = !isImmersive || !isLandscape
     val isFullscreen = uiState.isFullscreen && allowArtworkExpansion
     val playerThumbnailStyle = Settings.shared.playerThumbnailStyle
     val artworkRequestSize = playerArtworkRequestSize(windowSize, playerThumbnailStyle, isFullscreen)
@@ -1246,10 +1244,6 @@ fun PlayerScreen(
         ?: remember { mutableStateOf(false) }
     val playbackResource by playerConnection?.currentPlaybackResource?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
         ?: remember { mutableStateOf(null) }
-    val videoPlaybackResource by playerConnection?.videoPlaybackResource?.collectWhilePlayerActive(
-        isPlayerContentVisible && isScreenVisible,
-    )
-        ?: remember { mutableStateOf(null) }
 
     LaunchedEffect(isPlayerContentVisible, isScreenVisible, playbackResource?.videoId, currentSong?.id) {
         val mediaId = playerConnection?.currentPlaybackResource?.value?.videoId
@@ -1273,8 +1267,6 @@ fun PlayerScreen(
         }
     }
 
-    val isVideoViewerVisible by playerConnection?.isVideoViewerVisible?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-        ?: remember { mutableStateOf(true) }
     val isListenTogetherGuest = platform.isListenTogetherGuest()
     val castState by playerConnection?.castState?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible) {
         it.copy(positionMs = 0L)
@@ -1288,20 +1280,9 @@ fun PlayerScreen(
             (wantsPlayback && !castState.isConnected && (isPlaybackLoading || playbackResource == null))
     var showDeviceConnectSheet by remember { mutableStateOf(false) }
     val openCastDialog = platform.rememberCastDialogLauncher { showDeviceConnectSheet = true }
-    val isVideoModeActive by playerConnection?.isVideoModeActive?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-        ?: remember { mutableStateOf(false) }
-    val isVideoModeResolving by playerConnection?.isVideoModeResolving?.collectWhilePlayerActive(isPlayerContentVisible && isScreenVisible)
-        ?: remember { mutableStateOf(false) }
-    val showVideoButton =
-        Settings.shared.showPlayerVideoButton && platform.supportsVideoPlayback &&
-            shouldShowVideoButton(
-                isListenTogetherGuest = isListenTogetherGuest,
-                hideVideoSongs = Settings.shared.hideVideoSongs,
-                videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                songId = currentSong?.id,
-                isLocalSong = currentSong?.isLocal == true,
-                isUploadedSong = currentSong?.isUploaded == true,
-            )
+    val isVideoModeActive = false
+    val isVideoModeResolving = false
+    val showVideoButton = false
 
     var showPlayerMenu by remember { mutableStateOf(false) }
     var showSongDetails by remember { mutableStateOf(false) }
@@ -1402,14 +1383,12 @@ fun PlayerScreen(
             Settings.shared.showsAnimatedCovers,
             Settings.shared.canvasContentOrder,
             Settings.shared.canvasEnabledSources,
-            Settings.shared.musicVideoPlaybackEnabled,
-            Settings.shared.animatedCoverResolution,
+                Settings.shared.animatedCoverResolution,
             prefersTallCover,
         ) { if (artworkAllowedOnNetwork) canvasLayers.select(currentSong, platform, preferTall = prefersTallCover) else null }
-    val canRenderCanvasThumbnail =
-        Settings.shared.isCanvasEnabled && currentCanvasLayer != null && currentCanvasLayer.source != CanvasContentSource.APPLE_MUSIC
+    val canRenderCanvasThumbnail = false
     val isArtworkCover = currentCanvasLayer?.source == CanvasContentSource.APPLE_MUSIC
-    val renderAnimatedCover = artworkAllowedOnNetwork && canvasLayers.shouldRender(currentCanvasLayer, playerContentState)
+    val renderAnimatedCover = false
     // A blend shows both still covers, so the animated one makes room and stops decoding.
     var mixing by remember { mutableStateOf(false) }
     val artworkOverlayContent by rememberUpdatedState<@Composable (Modifier) -> Unit> { artworkModifier ->
@@ -1417,7 +1396,7 @@ fun PlayerScreen(
             canvasLayers.Render(
                 current = currentCanvasLayer,
                 playing = isPlaying && !uiState.isLyricsVisible,
-                onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
+                onError = {},
                 modifier = artworkModifier,
             )
         }
@@ -1453,16 +1432,8 @@ fun PlayerScreen(
         canvasLayers.failed = canvasLayers.failed.filterNot { it.first == CanvasContentSource.APPLE_MUSIC.name }.toSet()
     }
     // Show video throughout visible sheet motion so reopening does not briefly expose static artwork.
-    val shouldPresentMusicVideo =
-        shouldShowMusicVideoSurface(
-            isVideoModeActive = isVideoModeActive,
-            isVideoViewerVisible = isVideoViewerVisible,
-            hasVideo = videoPlaybackResource?.hasVideo == true,
-            presentationAllowed = playerContentState.isVisible,
-        )
-    val showVideoSurface =
-        shouldPresentMusicVideo && !uiState.isLyricsVisible &&
-            currentSong?.id == uiState.currentSong?.id
+    val shouldPresentMusicVideo = false
+    val showVideoSurface = false
     val isCanvasBackdropVisible =
         usesCanvasThumbnail &&
             !bottomSheetState.isCollapsed &&
@@ -1517,11 +1488,7 @@ fun PlayerScreen(
 
     val gradientColors = if (currentSong?.displayThumbnail != null) uiState.gradientColors else emptyList()
 
-    val prepareVideoSurface =
-        !showVideoSurface &&
-            playerContentState.isVisible &&
-            !uiState.isLyricsVisible &&
-            ((isVideoModeResolving && !isVideoModeActive) || shouldPresentMusicVideo)
+    val prepareVideoSurface = false
 
     var canvasMinimalUi by rememberSaveable { mutableStateOf(false) }
     if (!isCanvasBackdropVisible || !allowArtworkExpansion) canvasMinimalUi = false
@@ -1831,12 +1798,12 @@ fun PlayerScreen(
                                     isLoading = isVideoModeResolving,
                                     onClick = {
                                         showPlayerMenu = false
-                                        playerConnection?.setVideoMode(!isVideoModeActive)
+                                        Unit
                                     },
                                 ),
                             )
                         }
-                        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
+                        if (!isListenTogetherGuest && platform.supportsCasting && false) {
                             add(
                                 PlayerMenuAction(
                                     icon = if (castState.isConnected) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
@@ -2064,9 +2031,7 @@ fun PlayerScreen(
                                                                 canvasLayers.Render(
                                                                     current = currentCanvasLayer,
                                                                     playing = true,
-                                                                    onError = { layer ->
-                                                                        viewModel.retryMusicVideoCanvas(layer.songId, layer.url)
-                                                                    },
+                                                                    onError = {},
                                                                     modifier = modifier,
                                                                     onFrame = onFrame,
                                                                 )
@@ -2121,7 +2086,7 @@ fun PlayerScreen(
                                                 canvasLayers.Render(
                                                     current = currentCanvasLayer,
                                                     playing = true,
-                                                    onError = { layer -> viewModel.retryMusicVideoCanvas(layer.songId, layer.url) },
+                                                    onError = {},
                                                     modifier = Modifier.fillMaxSize(),
                                                 )
                                                 // Overlay controls sit along the bottom edge, so they use the vertical scrim instead.
@@ -2465,11 +2430,11 @@ fun PlayerScreen(
                                                             contentColor = topActionContentColor,
                                                             onSongClick = {
                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                playerConnection?.setVideoMode(false)
+                                                                Unit
                                                             },
                                                             onVideoClick = {
                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                playerConnection?.setVideoMode(true)
+                                                                Unit
                                                             },
                                                         )
                                                     }
@@ -2495,7 +2460,7 @@ fun PlayerScreen(
                                                                         enabled = !isVideoResolving,
                                                                         onCheckedChange = {
                                                                             hapticManager.perform(HapticEvent.PRESS)
-                                                                            playerConnection?.setVideoMode(false)
+                                                                            Unit
                                                                         },
                                                                         shapes = staticConnectedLeadingButtonShapes(),
                                                                         contentPadding = PaddingValues(0.dp),
@@ -2563,7 +2528,7 @@ fun PlayerScreen(
                                                                             enabled = !isVideoResolving,
                                                                             onClick = {
                                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                                playerConnection?.setVideoMode(false)
+                                                                                Unit
                                                                             },
                                                                         )
                                                                     }
@@ -2579,7 +2544,7 @@ fun PlayerScreen(
                                                                         enabled = showVideoButton && !isVideoResolving,
                                                                         onCheckedChange = {
                                                                             hapticManager.perform(HapticEvent.PRESS)
-                                                                            playerConnection?.setVideoMode(true)
+                                                                            Unit
                                                                         },
                                                                         shapes = staticConnectedTrailingButtonShapes(),
                                                                         contentPadding = PaddingValues(0.dp),
@@ -2649,7 +2614,7 @@ fun PlayerScreen(
                                                                             enabled = showVideoButton && !isVideoResolving,
                                                                             onClick = {
                                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                                playerConnection?.setVideoMode(true)
+                                                                                Unit
                                                                             },
                                                                         )
                                                                     }
@@ -2736,7 +2701,7 @@ fun PlayerScreen(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
                                                         if (!isTv && !isListenTogetherGuest && platform.supportsCasting &&
-                                                            Settings.shared.isPlayerCastButtonVisible
+                                                            false
                                                         ) {
                                                             FilledIconButton(
                                                                 onClick = {
@@ -2876,7 +2841,6 @@ fun PlayerScreen(
                                                     nextArtworkUrl = uiState.nextArtworkUrl(),
                                                     previousSong = uiState.previousQueueItem(),
                                                     nextSong = uiState.nextQueueItem(),
-                                                    downloadedSongIds = platform.downloadedSongIds(),
                                                     // Queue entry identity, so duplicate songs in the queue still count as a track change.
                                                     trackKey =
                                                         uiState.queueItems.getOrNull(uiState.currentQueueIndex)?.id?.let { id ->
@@ -2973,11 +2937,7 @@ fun PlayerScreen(
                                                             !usesCanvasThumbnail &&
                                                             !artworkBesideTitle &&
                                                             currentSong?.displayThumbnail != null &&
-                                                            !(
-                                                                isVideoModeActive &&
-                                                                    videoPlaybackResource?.hasVideo == true &&
-                                                                    bottomSheetState.isCollapsed
-                                                            )
+
                                                     ArtworkCardVisibility(showsArtworkCard, this@AnimatedContent.transition) {
                                                         val cardVisibilityScope = this
                                                         with(sharedTransitionScope) {
@@ -3008,17 +2968,6 @@ fun PlayerScreen(
                                                                 if (!uiState.isLyricsVisible) artworkOverlay(Modifier.fillMaxSize())
                                                             }
                                                         }
-                                                    }
-                                                    if (showVideoSurface || prepareVideoSurface) {
-                                                        platform.MusicVideoSurface(
-                                                            cornerRadius = 0.dp,
-                                                            fillContainer = true,
-                                                            showControls = showVideoSurface,
-                                                            showPlaceholder = showVideoSurface,
-                                                            onFullscreenClick = onToggleFullscreen,
-                                                            modifier =
-                                                                Modifier.requiredWidthIn(max = windowWidth),
-                                                        )
                                                     }
                                                 }
 
@@ -3570,7 +3519,7 @@ fun PlayerScreen(
                                                         !isTv &&
                                                         !isListenTogetherGuest &&
                                                         platform.supportsCasting &&
-                                                        Settings.shared.isPlayerCastButtonVisible
+                                                        false
                                                     ) {
                                                         {
                                                             hapticManager.perform(HapticEvent.PRESS)
@@ -3586,7 +3535,7 @@ fun PlayerScreen(
                                                             // A repeated request while the switch resolves would cancel and restart it.
                                                             if (!isVideoModeResolving) {
                                                                 hapticManager.perform(HapticEvent.PRESS)
-                                                                playerConnection?.setVideoMode(!isVideoModeActive)
+                                                                Unit
                                                             }
                                                         }
                                                     } else {

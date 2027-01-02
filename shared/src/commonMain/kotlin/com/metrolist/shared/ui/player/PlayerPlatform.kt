@@ -6,7 +6,6 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.unit.Dp
 import com.metrolist.shared.api.artwork.CanvasContentSource
 import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.model.SongItem
@@ -25,7 +24,6 @@ data class PlayerArtworkCrossfade(
 
 @Stable
 interface PlayerPlatform {
-    val supportsVideoPlayback: Boolean
     val supportsCasting: Boolean
 
     fun canvasCacheKey(
@@ -60,15 +58,6 @@ interface PlayerPlatform {
         lightStatusBars: Boolean?,
     )
 
-    @Composable
-    fun MusicVideoSurface(
-        modifier: Modifier,
-        cornerRadius: Dp,
-        fillContainer: Boolean,
-        showControls: Boolean,
-        onFullscreenClick: (() -> Unit)?,
-        showPlaceholder: Boolean = true,
-    )
 
     @Composable
     fun AnimatedCoverVideo(
@@ -132,12 +121,6 @@ interface PlayerPlatform {
     )
 
     @Composable
-    fun downloadedSongIds(): Set<String>
-
-    @Composable
-    fun rememberSongDownloader(): (List<SongItem>) -> Unit
-
-    @Composable
     fun rememberPlaylistAdder(): (List<SongItem>) -> Unit
 
     @Composable
@@ -154,7 +137,6 @@ interface PlayerPlatform {
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
         onAltShare: (() -> Unit)? = null,
-        onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     )
 

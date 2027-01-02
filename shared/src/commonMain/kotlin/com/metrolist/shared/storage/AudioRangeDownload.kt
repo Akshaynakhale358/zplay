@@ -28,7 +28,7 @@ internal suspend fun downloadAudioWithRanges(
     maxBytes: Long,
     write: (offset: Long, bytes: ByteArray, length: Int) -> Unit,
 ): Pair<String?, Long> {
-    require(resource.isDirectFile && isTrustedAudioDownloadUrl(resource.url)) { "Audio resource is not a trusted media file" }
+    require(resource.isDirectFile && isTrustedPlaybackAudioUrl(resource.url)) { "Audio resource is not a trusted media file" }
     val chunkSize = resource.rangeChunkSizeBytes.coerceIn(1L, AUDIO_RANGE_BYTES)
     val writerMutex = Mutex()
 
@@ -42,7 +42,7 @@ internal suspend fun downloadAudioWithRanges(
 
     val expectedBytes = resource.contentLengthBytes?.takeIf { it > 0L }
     check(
-        expectedBytes == null || expectedBytes in MINIMUM_AUDIO_BYTES..maxBytes,
+        expectedBytes == null || expectedBytes in MINIMUM_PLAYBACK_AUDIO_BYTES..maxBytes,
     ) { "Audio file exceeds available storage or is too small" }
     val first = fetch(0L, expectedBytes)
     var written = first.received
@@ -63,7 +63,7 @@ internal suspend fun downloadAudioWithRanges(
             }
         }
     }
-    check(isCompleteAudioDownload(written, first.total)) { "Downloaded audio is incomplete or too small" }
+    check(written >= MINIMUM_PLAYBACK_AUDIO_BYTES && written == first.total) { "Cached playback audio is incomplete or too small" }
     return first.mimeType to written
 }
 
@@ -76,7 +76,7 @@ internal suspend fun fetchAudioRange(
     onResponse: suspend (String?, Long?, Boolean) -> Unit = { _, _, _ -> },
     write: suspend (Long, ByteArray, Int) -> Unit,
 ): AudioRangeResult {
-    require(resource.isDirectFile && isTrustedAudioDownloadUrl(resource.url)) { "Audio resource is not a trusted media file" }
+    require(resource.isDirectFile && isTrustedPlaybackAudioUrl(resource.url)) { "Audio resource is not a trusted media file" }
     val chunkSize = resource.rangeChunkSizeBytes.coerceIn(1L, AUDIO_RANGE_BYTES)
     val end = start + minOf(chunkSize, (totalBytes ?: Long.MAX_VALUE) - start) - 1L
     var url = resource.url
@@ -125,7 +125,7 @@ internal suspend fun fetchAudioRange(
                             responseBytes = size
                         }
                         check(
-                            size == null || size in MINIMUM_AUDIO_BYTES..maxBytes,
+                            size == null || size in MINIMUM_PLAYBACK_AUDIO_BYTES..maxBytes,
                         ) { "Audio file exceeds available storage or is too small" }
                         val mimeType =
                             response.headers[HttpHeaders.ContentType]
@@ -141,7 +141,7 @@ internal suspend fun fetchAudioRange(
                             val count = channel.readAvailable(buffer, 0, buffer.size)
                             if (count < 0) break
                             if (count == 0) continue
-                            check(canWriteAudioChunk(received, count.toLong(), responseBytes ?: maxBytes, 0L)) {
+                            check(canWritePlaybackAudioChunk(received, count.toLong(), responseBytes ?: maxBytes, 0L)) {
                                 "Audio response exceeds expected size"
                             }
                             write(start + received, buffer, count)
@@ -154,7 +154,7 @@ internal suspend fun fetchAudioRange(
                     }
                 }
         val target = redirect ?: return requireNotNull(result)
-        check(canFollowAudioDownloadRedirect(redirects, target)) { "Audio redirect is untrusted or exceeded the redirect limit" }
+        check(canFollowPlaybackAudioRedirect(redirects, target)) { "Audio redirect is untrusted or exceeded the redirect limit" }
         redirects++
         url = target
     }
@@ -171,3 +171,22 @@ internal class AudioRangeHttpStatusException(
     override val playbackHttpStatusCode: Int,
 ) : IllegalStateException("Audio request failed with HTTP $playbackHttpStatusCode"),
     PlaybackHttpStatusCarrier
+
+
+private fun canWritePlaybackAudioChunk(
+    writtenBytes: Long,
+    chunkBytes: Long,
+    availableBytes: Long,
+    reservedBytes: Long,
+): Boolean {
+    if (writtenBytes < 0L || chunkBytes <= 0L || availableBytes < 0L || reservedBytes < 0L) return false
+    val writableBytes = (availableBytes - reservedBytes).coerceAtLeast(0L)
+    return writtenBytes <= writableBytes && chunkBytes <= writableBytes - writtenBytes
+}
+
+private fun canFollowPlaybackAudioRedirect(
+    redirectCount: Int,
+    targetUrl: String,
+): Boolean = redirectCount in 0 until MAX_PLAYBACK_AUDIO_REDIRECTS && isTrustedPlaybackAudioUrl(targetUrl)
+
+private const val MAX_PLAYBACK_AUDIO_REDIRECTS = 5

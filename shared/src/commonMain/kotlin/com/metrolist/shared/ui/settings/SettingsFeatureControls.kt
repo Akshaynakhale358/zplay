@@ -115,7 +115,7 @@ internal fun CanvasContentOrderSetting(
     val availableSources =
         contentOrder.filter {
             when (platform) {
-                SettingsPlatform.ANDROID -> true
+                SettingsPlatform.ANDROID -> it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO
                 SettingsPlatform.DESKTOP -> it != CanvasContentSource.YOUTUBE_MUSIC_VIDEO
                 SettingsPlatform.IOS -> it == CanvasContentSource.APPLE_MUSIC
             }
@@ -138,8 +138,7 @@ internal fun CanvasContentOrderSetting(
         availableSources.forEachIndexed { index, source ->
             val label = canvasContentSourceLabel(source)
             val sourceEnabled =
-                source.isEnabled(canvasEnabled, animatedCoversEnabled) &&
-                    (source != CanvasContentSource.YOUTUBE_MUSIC_VIDEO || settings.musicVideoPlaybackEnabled)
+                source.isEnabled(canvasEnabled, animatedCoversEnabled)
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

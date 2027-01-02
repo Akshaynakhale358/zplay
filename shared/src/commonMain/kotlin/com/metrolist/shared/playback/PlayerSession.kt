@@ -5,7 +5,6 @@ import com.metrolist.shared.cast.CastDevice
 import com.metrolist.shared.cast.CastState
 import com.metrolist.shared.model.RadioQueueChip
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.state.SongLikeState
 import com.metrolist.shared.youtube.playback.PlaybackResource
 import kotlinx.coroutines.flow.StateFlow
@@ -35,12 +34,7 @@ interface PlayerSession {
     val isQueueLoading: StateFlow<Boolean>
     val queueTitle: StateFlow<String?>
     val queueChips: StateFlow<List<RadioQueueChip>>
-    val isVideoModeActive: StateFlow<Boolean>
-    val retimeLyricsOnVideoMode: Boolean get() = true
-    val isVideoModeResolving: StateFlow<Boolean>
-    val isVideoViewerVisible: StateFlow<Boolean>
     val currentPlaybackResource: StateFlow<PlaybackResource?>
-    val videoPlaybackResource: StateFlow<PlaybackResource?>
     val sleepTimerState: StateFlow<SleepTimerState>
     val castDevices: StateFlow<List<CastDevice>>
     val castState: StateFlow<CastState>
@@ -134,11 +128,7 @@ interface PlayerSession {
 
     fun blockArtist(artistId: String)
 
-    fun toggleVideoMode()
 
-    fun setVideoMode(wantVideo: Boolean)
-
-    fun changeMusicVideoResolution(quality: MusicVideoQuality)
 
     fun startSleepTimer(
         durationMs: Long,

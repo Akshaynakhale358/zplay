@@ -77,7 +77,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.metrolist.shared.generated.resources.Res
-import com.metrolist.shared.generated.resources.action_download
 import com.metrolist.shared.generated.resources.add_to_queue
 import com.metrolist.shared.generated.resources.back
 import com.metrolist.shared.generated.resources.close
@@ -156,7 +155,6 @@ fun PodcastContent(
     onToggleEpisodePlayed: (EpisodeItem, Boolean) -> Unit,
     onPlayNext: (EpisodeItem) -> Unit,
     onAddToQueue: (EpisodeItem) -> Unit,
-    onDownload: ((EpisodeItem) -> Unit)?,
     onShare: (EpisodeItem) -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
@@ -325,7 +323,6 @@ fun PodcastContent(
                             onTogglePlayed = { played -> onToggleEpisodePlayed(episode, played) },
                             onPlayNext = { onPlayNext(episode) },
                             onAddToQueue = { onAddToQueue(episode) },
-                            onDownload = onDownload?.let { { it(episode) } },
                             onShare = { onShare(episode) },
                             onShowDetails = { detailsEpisode = episode },
                         )
@@ -540,7 +537,6 @@ private fun EpisodeRow(
     onTogglePlayed: (Boolean) -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onDownload: (() -> Unit)?,
     onShare: () -> Unit,
     onShowDetails: () -> Unit,
 ) {
@@ -607,7 +603,7 @@ private fun EpisodeRow(
                         Icon(MetrolistIcons.Default.MoreVert, stringResource(Res.string.episode_actions), Modifier.size(20.dp))
                     }
                     val menuContent: @Composable ColumnScope.() -> Unit = {
-                        val menuItemCount = (if (onDownload == null) 4 else 5) + if (canTogglePlayed) 1 else 0
+                        val menuItemCount = 4 + if (canTogglePlayed) 1 else 0
                         var itemIndex = 0
                         DropdownMenuGroup(shapes = MenuDefaults.groupShape(0, 1)) {
                             EpisodeAction(
@@ -637,12 +633,6 @@ private fun EpisodeRow(
                             EpisodeAction(stringResource(Res.string.add_to_queue), enabled = !episode.isUnavailable) {
                                 showMenu = false
                                 onAddToQueue()
-                            }
-                            if (onDownload != null) {
-                                EpisodeAction(stringResource(Res.string.action_download), enabled = !episode.isUnavailable) {
-                                    showMenu = false
-                                    onDownload()
-                                }
                             }
                             EpisodeAction(
                                 stringResource(Res.string.share),

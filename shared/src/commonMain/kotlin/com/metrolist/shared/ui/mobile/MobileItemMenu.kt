@@ -42,14 +42,12 @@ import com.metrolist.shared.state.AlbumLikeState
 import com.metrolist.shared.state.AlbumLikeToggleAlreadyInProgressException
 import com.metrolist.shared.state.GlobalYouTubeRepository
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.storage.trackedDownloadPlaylistId
 import com.metrolist.shared.ui.components.AlertDialog
 import com.metrolist.shared.ui.components.isDislikedAsState
 import com.metrolist.shared.ui.components.isLikedAsState
 import com.metrolist.shared.ui.components.localizedBuiltinPlaylist
 import com.metrolist.shared.ui.icons.MetrolistIcons
 import com.metrolist.shared.ui.menu.BuiltinPlaylistMenu
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuPlaybackActions
 import com.metrolist.shared.ui.menu.MediaMenuSheet
 import com.metrolist.shared.ui.menu.SongMetadataEditorDialog
@@ -107,12 +105,6 @@ internal fun MobileItemMenu(
     playbackController: PlaybackController,
     playerSession: PlayerSession,
     listenTogetherManager: ListenTogetherManager,
-    downloadedSongIds: Set<String>,
-    onDownloadSong: (SongItem) -> Unit,
-    onRemoveDownloads: (List<String>) -> Unit,
-    onDownloadSongs: (List<SongItem>) -> Unit,
-    onDownloadPlaylist: (String) -> Unit,
-    onRemovePlaylistDownloads: (String, List<String>) -> Unit,
     onDismiss: () -> Unit,
     onAddToPlaylist: (SongItem) -> Unit,
     onOpenItem: (YTItem) -> Unit,
@@ -166,28 +158,6 @@ internal fun MobileItemMenu(
                                 { BlockedContent.blockArtist(artist) }
                             },
                         onSuggestToHost = { listenTogetherManager.suggestTrack(song) },
-                        downloadState =
-                            if (song.id in
-                                downloadedSongIds
-                            ) {
-                                MediaDownloadState.DOWNLOADED
-                            } else {
-                                MediaDownloadState.NOT_DOWNLOADED
-                            },
-                        onDownload =
-                            if (song.isLocal) {
-                                null
-                            } else {
-                                {
-                                    if (song.id in
-                                        downloadedSongIds
-                                    ) {
-                                        onRemoveDownloads(listOf(song.id))
-                                    } else {
-                                        onDownloadSong(song)
-                                    }
-                                }
-                            },
                         onPlay =
                             if (isGuest) {
                                 null
@@ -244,24 +214,6 @@ internal fun MobileItemMenu(
             var playlistSongs by remember(item, database) { mutableStateOf<List<SongItem>?>(null) }
 
             suspend fun resolveSongs(): List<SongItem> = playlistSongs ?: loadPlaylistMenuSongs(item, database).also { playlistSongs = it }
-            val playlistIsDownloaded =
-                playlistSongs?.let { songs ->
-                    songs.any { !it.isUnavailable } &&
-                        songs.all { it.isUnavailable || it.id in downloadedSongIds }
-                }
-                    ?: item.isDownloaded
-            val playlistDownloadState = if (playlistIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED
-            val downloadPlaylistAction: () -> Unit = {
-                onDismiss()
-                scope.launch {
-                    if (!playlistIsDownloaded && trackedDownloadPlaylistId(item.id) != null) {
-                        onDownloadPlaylist(item.id)
-                    } else {
-                        val songs = resolveSongs().filterNot(SongItem::isLocal)
-                        if (playlistIsDownloaded) onRemovePlaylistDownloads(item.id, songs.map(SongItem::id)) else onDownloadSongs(songs)
-                    }
-                }
-            }
             val playbackActions =
                 MediaMenuPlaybackActions(
                     item,
@@ -293,8 +245,6 @@ internal fun MobileItemMenu(
                             },
                         onDismiss = { onDismiss() },
                         isPinned = pin.isPinned,
-                        downloadState = playlistDownloadState,
-                        onDownload = downloadPlaylistAction,
                         onExport = { onExportPlaylist(item) },
                         onPlay = playbackActions::play,
                         onShuffle = playbackActions::shuffle,
@@ -341,16 +291,6 @@ internal fun MobileItemMenu(
             var albumSongs by remember(item) { mutableStateOf<List<SongItem>?>(null) }
 
             suspend fun resolveSongs(): List<SongItem> = albumSongs ?: loadMediaItemSongs(item).also { albumSongs = it }
-            val albumIsDownloaded =
-                albumSongs?.let { songs -> songs.any { !it.isUnavailable } && songs.all { it.isUnavailable || it.id in downloadedSongIds } }
-                    ?: item.isDownloaded
-            val downloadAlbumAction: () -> Unit = {
-                onDismiss()
-                scope.launch {
-                    val songs = resolveSongs().filterNot(SongItem::isLocal)
-                    if (albumIsDownloaded) onRemoveDownloads(songs.map(SongItem::id)) else onDownloadSongs(songs)
-                }
-            }
             val playbackActions =
                 MediaMenuPlaybackActions(
                     item,
@@ -386,9 +326,6 @@ internal fun MobileItemMenu(
                         },
                         onDismiss = { onDismiss() },
                         isPinned = pin.isPinned,
-                        downloadState =
-                            if (albumIsDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
-                        onDownload = downloadAlbumAction,
                         onPlay = playbackActions::play,
                         onShuffle = playbackActions::shuffle,
                         onPlayNext = playbackActions::playNext,

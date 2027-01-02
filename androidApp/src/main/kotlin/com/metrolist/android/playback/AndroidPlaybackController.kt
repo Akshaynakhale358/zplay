@@ -54,14 +54,10 @@ class AndroidPlaybackController(
             baseState,
             connection.currentMediaItemIndex,
             connection.sleepTimerState,
-            connection.isVideoModeActive,
-            connection.isVideoModeResolving,
-        ) { state, index, sleepState, videoActive, videoResolving ->
+        ) { state, index, sleepState ->
             state.copy(
                 currentQueueIndex = index,
                 sleepTimerState = sleepState,
-                isVideoModeActive = videoActive,
-                isVideoResolving = videoResolving,
             )
         }
 
@@ -190,14 +186,6 @@ class AndroidPlaybackController(
 
     override fun cancelSleepTimer() {
         connection.cancelSleepTimer()
-    }
-
-    override fun toggleVideoMode() {
-        connection.toggleVideoMode()
-    }
-
-    override fun setVideoMode(wantVideo: Boolean) {
-        connection.setVideoMode(wantVideo)
     }
 
     override fun startCastDiscovery() {

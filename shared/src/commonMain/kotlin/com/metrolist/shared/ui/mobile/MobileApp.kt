@@ -141,7 +141,6 @@ import com.metrolist.shared.generated.resources.continue_playback_message
 import com.metrolist.shared.generated.resources.continue_playback_title
 import com.metrolist.shared.generated.resources.device_language
 import com.metrolist.shared.generated.resources.devtools_title
-import com.metrolist.shared.generated.resources.downloaded
 import com.metrolist.shared.generated.resources.error
 import com.metrolist.shared.generated.resources.error_occurred
 import com.metrolist.shared.generated.resources.error_unknown
@@ -165,8 +164,6 @@ import com.metrolist.shared.generated.resources.play
 import com.metrolist.shared.generated.resources.playback_error_unable_to_play_link
 import com.metrolist.shared.generated.resources.playlist_cover_updated
 import com.metrolist.shared.generated.resources.queue
-import com.metrolist.shared.generated.resources.queued_downloads
-import com.metrolist.shared.generated.resources.removed_downloads
 import com.metrolist.shared.generated.resources.retry
 import com.metrolist.shared.generated.resources.search
 import com.metrolist.shared.generated.resources.search_history_removal_failed
@@ -215,7 +212,6 @@ import com.metrolist.shared.state.UploadNotificationState
 import com.metrolist.shared.state.rememberArtistSubscription
 import com.metrolist.shared.state.toggleArtistSubscription
 import com.metrolist.shared.storage.isAvailableCachedAudio
-import com.metrolist.shared.storage.isAvailableDownload
 import com.metrolist.shared.ui.TokenLoginScreen
 import com.metrolist.shared.ui.YouTubeSyncSnackbar
 import com.metrolist.shared.ui.components.AccountPopupDialog
@@ -381,7 +377,6 @@ fun MobileApp(
     onPickPlaylistCover: suspend () -> ByteArray?,
     onSavePlaylistCover: suspend (PlaylistItem, ByteArray?, Boolean) -> Result<Unit>,
     touchExplorationEnabled: Boolean,
-    resolveAndPlayVideo: suspend (String) -> Boolean,
     systemCountry: String,
     systemLanguage: String,
     contentLanguageChoices: List<SettingsChoice>,
@@ -389,12 +384,8 @@ fun MobileApp(
     appLanguageChoices: List<SettingsChoice>,
     storageTotalBytes: Long?,
     storageFreeBytes: Long?,
-    onRemoveDownloads: suspend (List<String>) -> Int,
     onUploadSongs: (String) -> Unit,
-    onDownloadSongs: suspend (List<SongItem>) -> Int,
-    onDownloadPlaylist: suspend (String) -> Int,
-    onRemovePlaylistDownloads: suspend (String, List<String>) -> Int,
-    iosSettingsPageContent: @Composable (SettingsPageId, onDownloads: () -> Unit) -> Unit,
+    iosSettingsPageContent: @Composable (SettingsPageId) -> Unit,
     formatHistoryMonth: (Long) -> String,
     deviceConnectManager: DeviceConnectManager? = null,
     oauthCallbackUrls: Flow<String> = emptyFlow(),
@@ -455,14 +446,6 @@ fun MobileApp(
         scope.launch { snackbarHostState.showSnackbar(message, duration = SnackbarDuration.Short) }
     }
     val onSongSwipeFeedback: (String) -> Unit = { message -> scope.launch { snackbarHostState.showSwipeFeedback(message) } }
-    val reportDownloads: (PluralStringResource, suspend () -> Int) -> Unit = { message, action ->
-        scope.launch {
-            val count = action()
-            onSwipeFeedback(getPluralString(message, count, count))
-        }
-    }
-    val downloadSongs: (List<SongItem>) -> Unit = { songs -> reportDownloads(Res.plurals.queued_downloads) { onDownloadSongs(songs) } }
-    val removeDownloads: (List<String>) -> Unit = { ids -> reportDownloads(Res.plurals.removed_downloads) { onRemoveDownloads(ids) } }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val clipboard = LocalClipboard.current
@@ -493,7 +476,6 @@ fun MobileApp(
                 lyricsRepository = lyricsRepository,
                 animatedArtworkService =
                     KoinPlatform.getKoinOrNull()?.getOrNull<AnimatedArtworkService>() ?: AnimatedArtworkService(GlobalYouTube.client),
-                musicVideoResolver = KoinPlatform.getKoin().get(),
                 viewModelScope = scope,
             )
         }
@@ -530,14 +512,11 @@ fun MobileApp(
             else -> MobileRoute.Home
         }.takeIf { it in visibleTabRoutes } ?: visibleTabRoutes.first()
     var selectedTab by remember { mutableStateOf(defaultTab) }
-    val downloadsTitle = stringResource(Res.string.downloaded)
     val routeStack =
         remember {
             mutableStateListOf<MobileRouteEntry>().apply {
                 if (initialSettingsPage != null) {
                     add(MobileRouteEntry(MobileRoute.Settings(initialPage = initialSettingsPage)))
-                } else if (Settings.shared.defaultOpenTab == "DOWNLOADS" && MobileRoute.Library in visibleTabRoutes) {
-                    add(MobileRouteEntry(MobileRoute.SongCollection("downloaded", downloadsTitle)))
                 }
             }
         }
@@ -564,23 +543,10 @@ fun MobileApp(
         libraryViewModel.setActive(libraryActive)
         onStopOrDispose { libraryViewModel.setActive(false) }
     }
-    val latestVideoResolver = rememberUpdatedState(resolveAndPlayVideo)
-    val videoLookup =
-        remember(scope) {
-            MobileVideoLookup(scope, { latestVideoResolver.value(it) }) {
-                if (routeStack.lastOrNull()?.route == MobileRoute.Wrapped) routeStack.removeAt(routeStack.lastIndex)
-                showPlayer = true
-            }
-        }
-
-    fun cancelVideoLookup() = videoLookup.cancel()
-
     fun setPlayerVisible(visible: Boolean) {
-        cancelVideoLookup()
         showPlayer = visible
     }
 
-    fun playVideo(videoId: String) = videoLookup.play(videoId)
 
     fun playAlbum(album: AlbumItem) {
         val generation = playbackController.reserveExplicitPlaybackGeneration()
@@ -661,7 +627,6 @@ fun MobileApp(
     val playbackNetworkState by PlaybackNetworkStateStore.state.collectAsState()
     val cachedAudio by remember(database) { database.dao().cachedAudio() }.collectAsState(initial = emptyList())
     val cachedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableCachedAudio).mapTo(mutableSetOf()) { it.songId } }
-    val downloadedSongIds = remember(cachedAudio) { cachedAudio.filter(::isAvailableDownload).mapTo(mutableSetOf()) { it.songId } }
     val isOffline = !playbackNetworkState.connected
     val isHomeItemEnabled: (YTItem) -> Boolean = { item ->
         (!isOffline || item.isAvailableOffline(cachedSongIds)) &&
@@ -692,7 +657,7 @@ fun MobileApp(
     fun open(route: MobileRoute) {
         if (route is MobileRoute.ListenTogether && !Settings.shared.listenTogetherEnabled) return
         setPlayerVisible(false)
-        cancelVideoLookup()
+
         containers.pendingPopup = null
         val currentLyricsSettingsEntry =
             routeStack.lastOrNull()?.takeIf { entry ->
@@ -722,7 +687,7 @@ fun MobileApp(
     }
 
     fun back() {
-        cancelVideoLookup()
+
         dismissKeyboard()
         containers.pendingPopup = null
         if (routeStack.isNotEmpty()) routeStack.removeAt(routeStack.lastIndex)
@@ -730,7 +695,7 @@ fun MobileApp(
 
     fun selectTab(route: MobileRoute) {
         setPlayerVisible(false)
-        cancelVideoLookup()
+
         dismissKeyboard()
         if (selectedTab == route && routeStack.isEmpty()) {
             when (route) {
@@ -771,9 +736,7 @@ fun MobileApp(
                         open(link.route)
                     }
 
-                    is MobileDeepLink.Video -> {
-                        playVideo(link.id)
-                    }
+                    is MobileDeepLink.Video -> Unit
 
                     MobileDeepLink.Player -> {
                         if (routeStack.lastOrNull()?.route == MobileRoute.Wrapped) back()
@@ -785,9 +748,7 @@ fun MobileApp(
                 searchViewModel.searchQuery(callback)
             } else {
                 when (val parsed = parseYouTubeUrl(callback)) {
-                    is YouTubeUrlParser.ParsedUrl.Video -> {
-                        playVideo(parsed.id)
-                    }
+                    is YouTubeUrlParser.ParsedUrl.Video -> Unit
 
                     is YouTubeUrlParser.ParsedUrl.Playlist -> {
                         if (parsed.id.startsWith("MPSP")) {
@@ -862,7 +823,7 @@ fun MobileApp(
 
     LaunchedEffect(visibleTabRoutes) {
         if (selectedTab !in visibleTabRoutes) {
-            cancelVideoLookup()
+
             selectedTab = visibleTabRoutes.first()
         }
     }
@@ -1067,7 +1028,6 @@ fun MobileApp(
                                                 onTokenLogin = { open(MobileRoute.TokenLogin) },
                                                 onSwitchChannel = { open(MobileRoute.Login(isSwitchingChannel = true)) },
                                                 onNavigateToHistory = { open(MobileRoute.History) },
-                                                onNavigateToStatistics = { open(MobileRoute.Statistics) },
                                                 onNavigateToIntegrations = { open(MobileRoute.Integrations) },
                                                 onNavigateToSettings = { open(MobileRoute.Settings()) },
                                                 onLogout = { complete ->
@@ -1079,7 +1039,6 @@ fun MobileApp(
                                                         complete()
                                                     }
                                                 },
-                                                showStatistics = true,
                                                 showIntegrations = true,
                                             )
                                         }
@@ -1368,19 +1327,17 @@ fun MobileApp(
                                     uiState = searchState,
                                     text = searchScreenText(),
                                     onQueryChange = { query ->
-                                        cancelVideoLookup()
+
                                         searchViewModel.onQueryChange(query)
                                     },
                                     onSearch = { query ->
-                                        cancelVideoLookup()
+
                                         resolveMobilePodcastBrowseLink(query)?.let { route ->
                                             open(route)
                                             return@SearchScreen
                                         }
                                         when (val parsed = parseYouTubeUrl(query)) {
-                                            is YouTubeUrlParser.ParsedUrl.Video -> {
-                                                playVideo(parsed.id)
-                                            }
+                                            is YouTubeUrlParser.ParsedUrl.Video -> Unit
 
                                             is YouTubeUrlParser.ParsedUrl.Playlist -> {
                                                 PlaylistCollaboration.offerInvite(query)
@@ -1405,7 +1362,7 @@ fun MobileApp(
                                         }
                                     },
                                     onBack = {
-                                        cancelVideoLookup()
+
                                         searchViewModel.resetSearch()
                                     },
                                     onItemClick = { item ->
@@ -1415,18 +1372,18 @@ fun MobileApp(
                                     onItemLongClick = { menuItem = MobileMenuSelection(it) },
                                     onSongSave = { playlistWorkflow.select(it) },
                                     onHistoryItemClick = { query ->
-                                        cancelVideoLookup()
+
                                         searchViewModel.searchFromHistory(query)
                                     },
                                     onHistoryItemInsert = { query ->
-                                        cancelVideoLookup()
+
                                         searchViewModel.onQueryChange(query)
                                         searchFocusRequester.requestFocus()
                                         keyboardController?.show()
                                     },
                                     onClearHistory = searchViewModel::clearSearchHistory,
                                     onFilterSelected = { filter ->
-                                        cancelVideoLookup()
+
                                         if (filter == null) {
                                             searchViewModel.clearFilter()
                                         } else {
@@ -1498,23 +1455,6 @@ fun MobileApp(
                                     bottomContentPadding = playerContentPadding,
                                     showBackButton = true,
                                     onHomeCardRetired = { scope.launch { snackbarHostState.showSnackbar(it) } },
-                                )
-                            }
-
-                            MobileRoute.Statistics -> {
-                                MobileStatisticsScreen(
-                                    onError = onSwipeFeedback,
-                                    bottomContentPadding = playerContentPadding,
-                                    onExport = onExportStatistics,
-                                    onItemMenu = { menuItem = MobileMenuSelection(it) },
-                                    database = database,
-                                    playbackController = playbackController,
-                                    onBack = ::back,
-                                    onBrowse = { open(MobileRoute.Browse(it)) },
-                                    onAlbumClick = { id, title -> open(MobileRoute.Album(id, title)) },
-                                    onArtistClick = { id, name -> open(MobileRoute.Artist(id, name)) },
-                                    modifier = Modifier.fillMaxSize().padding(routePadding),
-                                    onOpenWrapped = { open(MobileRoute.Wrapped) },
                                 )
                             }
 
@@ -1704,10 +1644,7 @@ fun MobileApp(
                                                 }
 
                                                 SettingsPageId.STORAGE, SettingsPageId.BACKUP_RESTORE -> {
-                                                    val downloadsTitle = stringResource(Res.string.downloaded)
-                                                    iosSettingsPageContent(page) {
-                                                        open(MobileRoute.SongCollection("downloaded", downloadsTitle))
-                                                    }
+                                                    iosSettingsPageContent(page)
                                                 }
 
                                                 else -> {
@@ -1841,7 +1778,6 @@ fun MobileApp(
                                         Settings.shared.devtoolsUnlocked = true
                                         appRevision++
                                     },
-                                    onPlayFavoriteSong = ::playVideo,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -1896,8 +1832,6 @@ fun MobileApp(
                                 MobileSongCollectionScreen(
                                     onUploadSongs = onUploadSongs,
                                     bottomContentPadding = playerContentPadding,
-                                    onDownload = downloadSongs,
-                                    onRemoveDownloads = removeDownloads,
                                     onAddToPlaylist = playlistWorkflow::select,
                                     onSwipeFeedback = onSwipeFeedback,
                                     onSongSwipeFeedback = onSongSwipeFeedback,
@@ -1927,7 +1861,6 @@ fun MobileApp(
                                     loader = remember(detailStates, entry) { detailStates.entry(checkNotNull(entry)).album(route.id) },
                                     onSwipeFeedback = onSwipeFeedback,
                                     onSongSwipeFeedback = onSongSwipeFeedback,
-                                    onDownload = downloadSongs,
                                     onAddToPlaylist = playlistWorkflow::select,
                                     albumId = route.id,
                                     playbackController = playbackController,
@@ -1937,7 +1870,6 @@ fun MobileApp(
                                     onMoreOptions = { menuItem = MobileMenuSelection(it) },
                                     onSongMenu = { menuItem = MobileMenuSelection(it) },
                                     modifier = Modifier.fillMaxSize().padding(routePadding),
-                                    downloadedSongIds = downloadedSongIds,
                                 )
                             }
 
@@ -1984,8 +1916,6 @@ fun MobileApp(
                                     MobileSongCollectionScreen(
                                         onUploadSongs = onUploadSongs,
                                         bottomContentPadding = playerContentPadding,
-                                        onDownload = downloadSongs,
-                                        onRemoveDownloads = removeDownloads,
                                         onAddToPlaylist = playlistWorkflow::select,
                                         onSwipeFeedback = onSwipeFeedback,
                                         onSongSwipeFeedback = onSongSwipeFeedback,
@@ -2010,8 +1940,7 @@ fun MobileApp(
                                 } else {
                                     MobilePlaylistScreen(
                                         bottomContentPadding = playerContentPadding,
-                                        onDownload = downloadSongs,
-                                        onAddToPlaylist = playlistWorkflow::select,
+                                                            onAddToPlaylist = playlistWorkflow::select,
                                         database = database,
                                         onSwipeFeedback = onSwipeFeedback,
                                         onSongSwipeFeedback = onSongSwipeFeedback,
@@ -2087,14 +2016,6 @@ fun MobileApp(
                     playbackController = playbackController,
                     playerSession = playerSession,
                     listenTogetherManager = listenTogetherManager,
-                    downloadedSongIds = downloadedSongIds,
-                    onDownloadSong = { song -> downloadSongs(listOf(song)) },
-                    onRemoveDownloads = removeDownloads,
-                    onDownloadSongs = downloadSongs,
-                    onDownloadPlaylist = { id -> reportDownloads(Res.plurals.queued_downloads) { onDownloadPlaylist(id) } },
-                    onRemovePlaylistDownloads = { id, ids ->
-                        reportDownloads(Res.plurals.removed_downloads) { onRemovePlaylistDownloads(id, ids) }
-                    },
                     onDismiss = { menuItem = null },
                     onAddToPlaylist = playlistWorkflow::select,
                     onOpenItem = ::openItem,
@@ -2132,25 +2053,6 @@ fun MobileApp(
             }
             PlaylistEditDialog(playlistEditor)
 
-            PopupContent(videoLookup.failedVideoId) { videoId ->
-                AlertDialog(
-                    onDismissRequest = videoLookup::dismissFailure,
-                    title = { Text(stringResource(Res.string.error)) },
-                    text = { Text(stringResource(Res.string.playback_error_unable_to_play_link)) },
-                    confirmButton = {
-                        TextButton(
-                            onClick = { playVideo(videoId) },
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.retry)) }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = videoLookup::dismissFailure,
-                            shapes = ButtonDefaults.shapes(),
-                        ) { Text(stringResource(Res.string.cancel)) }
-                    },
-                )
-            }
 
             if (playlistWorkflow.song != null || playlistWorkflow.creating) {
                 MobilePlaylistActions(playlistWorkflow, database)
@@ -2297,8 +2199,6 @@ fun MobileApp(
                     val playerPlatform =
                         remember(
                             database,
-                            downloadSongs,
-                            removeDownloads,
                             listenTogetherManager,
                             touchExplorationEnabled,
                             lyricsShareAction,
@@ -2308,8 +2208,6 @@ fun MobileApp(
                         ) {
                             MobilePlayerPlatform(
                                 database,
-                                downloadSongs,
-                                removeDownloads,
                                 playlistWorkflow::select,
                                 listenTogetherManager,
                                 touchExplorationEnabled,

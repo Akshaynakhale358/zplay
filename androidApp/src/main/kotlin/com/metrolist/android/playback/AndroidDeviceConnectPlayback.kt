@@ -15,7 +15,6 @@ import com.metrolist.shared.discord.DiscordRpcManager
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.playback_unable_to_play_queued_track
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.model.isVideoSong
 import com.metrolist.shared.model.playlistOccurrenceIdentity
 import com.metrolist.shared.playback.MusicQueueSnapshot
 import com.metrolist.shared.playback.PlaybackSeekSource
@@ -59,13 +58,12 @@ internal fun shouldClearPersistedPlaybackForControllerState(
 internal class AndroidDeviceConnectPlayback(
     private val player: AndroidPlaybackPlayer,
     private val queue: AndroidQueueCoordinator,
-    private val video: AndroidVideoModeController,
     private val transitions: AndroidQueueTransitions,
     private val scrobbleManager: ScrobbleManager,
     private val history: AndroidListeningHistory,
     private val repeatMode: MutableStateFlow<Int>,
     private val shuffleModeEnabled: MutableStateFlow<Boolean>,
-    private val fetchPlaybackResource: suspend (SongItem, Boolean) -> PlaybackResource?,
+    private val fetchPlaybackResource: suspend (SongItem) -> PlaybackResource?,
     private val skipsFailedSongs: () -> Boolean,
     private val isCasting: () -> Boolean,
     private val onSave: () -> Unit,
@@ -156,7 +154,7 @@ internal class AndroidDeviceConnectPlayback(
                 val trackChanged =
                     requiresDeviceConnectTrackReload(
                         currentSongId = player.currentSong.value?.id,
-                        currentResourceId = player.currentPlaybackResource.value?.let { it.musicVideoId ?: it.videoId },
+                        currentResourceId = player.currentPlaybackResource.value?.videoId,
                         previousQueue = previousQueue,
                         snapshot = snapshot,
                         appliedSessionId = appliedSyncSessionId,
@@ -203,17 +201,11 @@ internal class AndroidDeviceConnectPlayback(
                 if (song == null) {
                     player.stop()
                 } else if (trackChanged) {
-                    video.clearVideoMode()
                     player.pause()
-                    val wantVideo =
-                        shouldRequestQueueVideo(
-                            isVideoSong = song.isVideoSong,
-                            videoPlaybackEnabled = Settings.shared.musicVideoPlaybackEnabled,
-                        )
                     val started =
                         queue.withQueueLoading(isPlaybackLoading = true) {
                             val resource =
-                                fetchPlaybackResource(song, wantVideo)
+                                fetchPlaybackResource(song)
                                     ?: throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                             if (playbackReleased || !shouldCommit()) return@withQueueLoading false
                             player.prepareAndPlay(
@@ -229,12 +221,7 @@ internal class AndroidDeviceConnectPlayback(
                     if (playbackReleased || !shouldCommit()) return@withContext
                     if (!started) throw IOException(getString(Res.string.playback_unable_to_play_queued_track))
                     if (desired.playing) player.resume() else player.pause()
-                    val hasVideo =
-                        shouldActivateQueueVideoMode(
-                            videoRequested = wantVideo,
-                            resolvedResourceHasVideo = player.currentPlaybackResource.value?.hasVideo == true,
-                        )
-                    video.onQueuePlaybackStarted(song, hasVideo, player.currentPlaybackResource.value)
+
                 } else {
                     if (abs(player.getRealtimePositionMs() - targetPosition()) >
                         150L
@@ -314,7 +301,6 @@ internal class AndroidDeviceConnectPlayback(
                     provisional && playback?.queue?.displayedItems?.isEmpty() == true
                 if (playback != null && controllerPlayback?.queue != playback.queue) {
                     transitions.cancelNextTrackPreload()
-                    video.clearVideoMode()
                     queue.resetQueueSession(
                         playback.queue.originalItems
                             .firstOrNull()

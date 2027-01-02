@@ -14,7 +14,6 @@ import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.home_load_item_failed
 import com.metrolist.shared.model.AlbumItem
 import com.metrolist.shared.model.SongItem
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheetContent
 import com.metrolist.shared.ui.menu.albumMediaMenuModel
 import com.metrolist.shared.ui.menu.loadMediaItemSongs
@@ -32,7 +31,6 @@ fun AlbumMenu(
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
     onShare: (() -> Unit)? = null,
-    onDownload: (() -> Unit)? = null,
     onPlayNext: (() -> Unit)? = null,
     onAddToQueue: (() -> Unit)? = null,
     onAddToPlaylist: (() -> Unit)? = null,
@@ -45,16 +43,14 @@ fun AlbumMenu(
     val addToPlaylist = LocalPlaylistAdder.current
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
-    val download = rememberMediaDownloadAction(album, onDismiss, onDownload, loadSongs)
     val pin = rememberSpeedDialToggle(album)
     val model =
         albumMediaMenuModel(
             album = album,
             isFavorite = isFavorite,
             onFavorite = onFavorite,
-            onDismiss = { if (!loadingPlaylistSongs && !download.isConfirming()) onDismiss() },
+            onDismiss = onDismiss,
             isPinned = pin.isPinned,
-            downloadState = if (download.isDownloaded) MediaDownloadState.DOWNLOADED else MediaDownloadState.NOT_DOWNLOADED,
             onPlay = onPlay,
             onShuffle = onShuffle,
             onShare = onShare,
@@ -92,13 +88,11 @@ fun AlbumMenu(
                 },
             onTogglePin = pin.toggle,
             pinMoves = pin.moves,
-            onDownload = null,
             onHideFromLibrary = onHideFromLibrary,
             onExport = onExport,
             onGoToArtist = onGoToArtist,
         )
-    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs && !download.isConfirming() }) {
+    MediaMenuBottomSheet(model = model, onDismissRequest = onDismiss, canDismiss = { !loadingPlaylistSongs }) {
         MediaMenuSheetContent(model)
     }
-    download.confirmationDialog(onDismiss)
 }

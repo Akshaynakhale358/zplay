@@ -110,7 +110,6 @@ import com.metrolist.shared.ui.components.DesktopHorizontalScrollControls
 import com.metrolist.shared.ui.components.GenreCard
 import com.metrolist.shared.ui.components.SectionTitle
 import com.metrolist.shared.ui.components.SpeedDialGrid
-import com.metrolist.shared.ui.components.VideoShelf
 import com.metrolist.shared.ui.components.YTGridItem
 import com.metrolist.shared.ui.components.YTListItem
 import com.metrolist.shared.ui.components.carouselArtworkShape
@@ -202,7 +201,6 @@ fun HomeContent(
     uiState: HomeUiState,
     text: HomeContentText,
     onItemClick: (YTItem) -> Unit,
-    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemClick: ((YTItem) -> Unit)? = null,
     onShuffleSongs: ((List<SongItem>) -> Unit)? = null,
@@ -266,7 +264,6 @@ fun HomeContent(
                 shelves = effectiveShelves,
                 shuffleLabel = text.shuffle,
                 onItemClick = onItemClick,
-                onVideoItemClick = onVideoItemClick,
                 onSpeedDialItemClick = onSpeedDialItemClick,
                 onItemLongClick = onItemLongClick,
                 onShuffleSongs = onShuffleSongs,
@@ -421,7 +418,6 @@ fun LazyListScope.renderHomeShelves(
     shelves: List<HomeShelf>,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
-    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemClick: ((YTItem) -> Unit)? = null,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
@@ -546,8 +542,7 @@ fun LazyListScope.renderHomeShelves(
                         shelf = shelf,
                         shuffleLabel = shuffleLabel,
                         onItemClick = onItemClick,
-                        onVideoItemClick = onVideoItemClick,
-                        onSpeedDialItemClick = onSpeedDialItemClick,
+                                onSpeedDialItemClick = onSpeedDialItemClick,
                         onItemLongClick = onItemLongClick,
                         onShuffleSongs = onShuffleSongs,
                         onPlaySongs = onPlaySongs,
@@ -577,7 +572,6 @@ internal fun DefaultHomeShelf(
     shelf: HomeShelf,
     shuffleLabel: String,
     onItemClick: (YTItem) -> Unit,
-    onVideoItemClick: (YTItem) -> Unit = onItemClick,
     onItemLongClick: ((YTItem) -> Unit)?,
     onSpeedDialItemClick: ((YTItem) -> Unit)? = null,
     onShuffleSongs: ((List<SongItem>) -> Unit)?,
@@ -598,11 +592,12 @@ internal fun DefaultHomeShelf(
     contentWidth: Dp? = null,
 ) {
     val isVideoShelf = shelf.style != HomeShelfStyle.SPEED_DIAL && !shelf.compactRows && shelf.items.isVideoShelf()
+    if (isVideoShelf) return
     Column(Modifier.fillMaxWidth()) {
         HomeShelfHeader(
             shelf,
             shuffleLabel,
-            if (isVideoShelf) onVideoItemClick else onItemClick,
+            onItemClick,
             onShuffleSongs,
             onLibraryClick,
             onLocalShelfClick,
@@ -611,24 +606,6 @@ internal fun DefaultHomeShelf(
             onPlaySongs,
         )
 
-        if (isVideoShelf) {
-            val state = rememberCarouselState { shelf.items.size }
-            DesktopHorizontalScrollControls(state) {
-                VideoShelf(
-                    items = shelf.items,
-                    showDurationBadge = true,
-                    onItemClick = onVideoItemClick,
-                    onItemLongClick = onItemLongClick,
-                    isWide = isWide,
-                    currentSongId = currentSongId,
-                    isPlaying = isPlaying,
-                    isItemEnabled = isItemEnabled,
-                    onArtistClick = onArtistClick,
-                    state = state,
-                )
-            }
-            return@Column
-        }
         when (shelf.style) {
             HomeShelfStyle.CAROUSEL, HomeShelfStyle.ALBUM_CAROUSEL, HomeShelfStyle.SIMILAR_TO -> {
                 HomeCarouselShelf(

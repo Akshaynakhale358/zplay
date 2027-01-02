@@ -7,7 +7,6 @@ package com.metrolist.shared.api.lyrics
 
 import com.charleskorn.kaml.Yaml
 import com.charleskorn.kaml.YamlConfiguration
-import com.metrolist.shared.api.musicvideo.MusicVideoMatcher
 import io.ktor.client.HttpClient
 import io.ktor.client.request.parameter
 import io.ktor.client.request.prepareGet
@@ -98,11 +97,11 @@ class LrcLibLyricsProvider(
                 }.readLyricsText(singleAttempt = singleAttempt) ?: return emptyList()
 
         val response = json.decodeFromString<List<LrcLibResponse>>(responseText)
-        val normTitle = MusicVideoMatcher.normalizeTitle(queryTitle)
-        val coreTitle = MusicVideoMatcher.cleanCoreTitle(stripFeatAndDecorators(queryTitle))
-        val normArtist = MusicVideoMatcher.normalizeName(artist)
+        val normTitle = normalizeLyricsText(queryTitle)
+        val coreTitle = cleanLyricsCoreTitle(stripFeatAndDecorators(queryTitle))
+        val normArtist = normalizeLyricsText(artist)
         val artistTokens = splitArtistTokens(artist)
-        val normAlbum = album?.let(MusicVideoMatcher::normalizeTitle).orEmpty()
+        val normAlbum = album?.let(::normalizeLyricsText).orEmpty()
 
         return response
             .filter { candidate ->
@@ -117,12 +116,12 @@ class LrcLibLyricsProvider(
                     )
             }.sortedWith(
                 compareByDescending<LrcLibResponse> { candidate ->
-                    MusicVideoMatcher.normalizeTitle(candidate.name) == normTitle
+                    normalizeLyricsText(candidate.name) == normTitle
                 }.thenByDescending { candidate ->
-                    normArtist.isEmpty() || MusicVideoMatcher.normalizeName(candidate.artistName) == normArtist
+                    normArtist.isEmpty() || normalizeLyricsText(candidate.artistName) == normArtist
                 }.thenByDescending { candidate ->
                     normAlbum.isNotEmpty() &&
-                        MusicVideoMatcher.normalizeTitle(candidate.albumName.orEmpty()) == normAlbum
+                        normalizeLyricsText(candidate.albumName.orEmpty()) == normAlbum
                 }.thenBy { candidate -> knownDuration?.let { abs(candidate.duration * 1000 - it) } ?: 0f }
                     .thenByDescending { it.hasWordSync }
                     .thenByDescending { !it.syncedLyrics.isNullOrBlank() },
@@ -135,11 +134,11 @@ class LrcLibLyricsProvider(
         coreTitle: String,
         candidateTitle: String,
     ): Boolean {
-        val normCandidate = MusicVideoMatcher.normalizeTitle(candidateTitle)
+        val normCandidate = normalizeLyricsText(candidateTitle)
         if (normCandidate.isEmpty()) return false
         if (normCandidate == normTitle) return true
-        if (MusicVideoMatcher.isDisqualifiedVariant(rawTitle, candidateTitle)) return false
-        val coreCandidate = MusicVideoMatcher.cleanCoreTitle(stripFeatAndDecorators(candidateTitle))
+        if (isDisqualifiedLyricsVariant(rawTitle, candidateTitle)) return false
+        val coreCandidate = cleanLyricsCoreTitle(stripFeatAndDecorators(candidateTitle))
         return coreTitle.isNotEmpty() && coreCandidate == coreTitle
     }
 
@@ -149,7 +148,7 @@ class LrcLibLyricsProvider(
         candidateArtist: String,
     ): Boolean {
         if (normArtist.isEmpty()) return true
-        val normCandidate = MusicVideoMatcher.normalizeName(candidateArtist)
+        val normCandidate = normalizeLyricsText(candidateArtist)
         if (normCandidate == normArtist) return true
         val candidateTokens = splitArtistTokens(candidateArtist)
         if (artistTokens.isEmpty() || candidateTokens.isEmpty()) return false
@@ -164,7 +163,7 @@ class LrcLibLyricsProvider(
     private fun splitArtistTokens(raw: String): List<String> =
         raw
             .split(ARTIST_DELIMITER_REGEX)
-            .map(MusicVideoMatcher::normalizeName)
+            .map(::normalizeLyricsText)
             .filter { it.isNotEmpty() }
 
     private fun stripFeatAndDecorators(raw: String): String =
@@ -271,4 +270,33 @@ internal fun lyricsfileToMlx(
         hasLyrics = true
     }
     return if (hasLyrics) builder.build() else null
+}
+
+
+private fun normalizeLyricsText(value: String): String =
+    buildString {
+        value.lowercase().forEach { character ->
+            append(if (character.isLetterOrDigit()) character else ' ')
+        }
+    }.trim().replace(Regex("\\s+"), " ")
+
+private fun cleanLyricsCoreTitle(value: String): String =
+    normalizeLyricsText(
+        value.replace(
+            Regex("""(?i)\b(official|music|video|lyrics?|audio|hd|4k)\b"""),
+            " ",
+        ),
+    )
+
+private fun isDisqualifiedLyricsVariant(
+    requestedTitle: String,
+    candidateTitle: String,
+): Boolean {
+    val requested = normalizeLyricsText(requestedTitle).split(' ').toSet()
+    val candidate = normalizeLyricsText(candidateTitle).split(' ').toSet()
+    val versionMarkers = setOf(
+        "live", "remix", "karaoke", "cover", "instrumental",
+        "sped", "slowed", "nightcore", "acoustic",
+    )
+    return versionMarkers.any { it in candidate && it !in requested }
 }

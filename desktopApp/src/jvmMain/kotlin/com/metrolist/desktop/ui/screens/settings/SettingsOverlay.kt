@@ -51,7 +51,6 @@ import com.metrolist.desktop.state.content.SearchState
 import com.metrolist.desktop.state.playback.ListenTogetherState
 import com.metrolist.desktop.state.playback.LyricsState
 import com.metrolist.desktop.state.playback.PlayerState
-import com.metrolist.desktop.storage.DownloadManager
 import com.metrolist.desktop.storage.SongCacheManager
 import com.metrolist.desktop.ui.components.LocalCaptionBarInsets
 import com.metrolist.desktop.ui.components.rememberMetroEqProfilePicker
@@ -364,21 +363,18 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
         val canPinMiniplayer by produceState(false) {
             value = withContext(Dispatchers.IO) { supportsHyprlandMiniplayerPin() }
         }
-        val downloadedFiles = LibraryState.downloadedFiles
         val cachedSongIds by produceState(emptySet<String>()) {
             withContext(Dispatchers.IO) {
                 SongCacheManager.cachedSongIds.collect { value = it }
             }
         }
         val storageSizes by
-            produceState<Pair<String, String>?>(null, downloadedFiles, cachedSongIds, formatFileSize) {
+            produceState<Pair<String, String>?>(null, cachedSongIds, formatFileSize) {
                 value =
                     withContext(Dispatchers.IO) {
-                        val downloadSize = DownloadManager.getDownloadDir().walkTopDown().sumOf { it.length() }
                         val cacheSize = SongCacheManager.getCacheSizeBytes()
-                        val totalUsed = downloadSize + cacheSize
-                        val freeBytes = DownloadManager.getDownloadDir().freeSpace
-                        formatFileSize(totalUsed) to formatFileSize(freeBytes)
+                        val freeBytes = SongCacheManager.cacheDir.freeSpace
+                        formatFileSize(cacheSize) to formatFileSize(freeBytes)
                     }
             }
 
@@ -581,13 +577,7 @@ fun SettingsOverlay(colorScheme: ColorScheme) {
                         pageContent = { page, _, _ ->
                             when (page) {
                                 SettingsPageId.STORAGE -> {
-                                    StorageSettingsScreen(
-                                        colorScheme,
-                                        onNavigateToDownloads = {
-                                            UiState.showSettings = false
-                                            LibraryState.navigateToAutoPlaylist("downloaded")
-                                        },
-                                    )
+                                    StorageSettingsScreen(colorScheme)
                                 }
 
                                 SettingsPageId.BACKUP_RESTORE -> {

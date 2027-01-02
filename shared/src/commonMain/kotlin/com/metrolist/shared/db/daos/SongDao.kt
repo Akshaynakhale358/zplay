@@ -30,7 +30,6 @@ import com.metrolist.shared.db.entities.SongAlbumMap
 import com.metrolist.shared.db.entities.SongArtistMap
 import com.metrolist.shared.db.entities.SongEntity
 import com.metrolist.shared.extensions.reversed
-import com.metrolist.shared.storage.IOS_QUARANTINED_DOWNLOAD_LOCATION
 import com.metrolist.shared.utils.containsNormalized
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -170,11 +169,6 @@ interface SongDao {
 
     @Query("SELECT id, thumbnailUrl FROM song WHERE liked ORDER BY likedDate LIMIT 1")
     fun likedWidgetSong(): Flow<List<WidgetSong>>
-
-    @Query(
-        "SELECT id, thumbnailUrl FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY dateDownload LIMIT 1",
-    )
-    fun downloadedWidgetSong(): Flow<List<WidgetSong>>
 
     @Query(
         "SELECT songId FROM event WHERE timestamp > 0 GROUP BY songId " +
@@ -424,7 +418,7 @@ interface SongDao {
         SELECT song.id, song.title, song.customTitle, song.customArtist, song.albumName,
             (SELECT GROUP_CONCAT(a.name, char(31)) FROM song_artist_map sam JOIN artist a ON a.id = sam.artistId WHERE sam.songId = song.id) AS artistNames
         FROM song
-        WHERE song.isLocal = 1 OR song.isDownloaded = 1 OR song.isCached = 1
+        WHERE song.isLocal = 1 OR song.isCached = 1
         ORDER BY song.rowid
         """,
     )
@@ -705,55 +699,6 @@ interface SongDao {
         descending: Boolean,
     ): List<Song>
 
-    fun downloadedSongs(
-        sortType: SongSortType,
-        descending: Boolean,
-    ): Flow<List<Song>> =
-        when (sortType) {
-            SongSortType.CREATE_DATE -> downloadedSongsByCreateDateAsc()
-            SongSortType.NAME -> downloadedSongsByNameAsc()
-            SongSortType.ARTIST -> downloadedSongsByNameAsc()
-            SongSortType.PLAY_TIME -> downloadedSongsByPlayTimeAsc()
-        }.map { it.reversed(descending) }
-
-    @Transaction
-    @Query(
-        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY dateDownload",
-    )
-    fun downloadedSongsByCreateDateAsc(): Flow<List<Song>>
-
-    // Reads the stored audio itself, so a stale isDownloaded flag cannot list songs that have no download.
-    @Transaction
-    @Query(
-        """
-        SELECT s.* FROM song s
-        JOIN cached_audio c ON c.songId = s.id AND c.kind = 'DOWNLOAD' AND c.fileSize > 0
-            AND c.cacheLocation != '$IOS_QUARANTINED_DOWNLOAD_LOCATION'
-        WHERE s.isEpisode = 0 OR s.isEpisode IS NULL
-        ORDER BY c.cachedAt
-        """,
-    )
-    suspend fun storedDownloadSongs(): List<Song>
-
-    @Transaction
-    @Query(
-        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY COALESCE(customTitle, title), id",
-    )
-    fun downloadedSongsByNameAsc(): Flow<List<Song>>
-
-    @Transaction
-    @Query(
-        "SELECT * FROM song WHERE isDownloaded = 1 AND (isEpisode = 0 OR isEpisode IS NULL) ORDER BY totalPlayTime",
-    )
-    fun downloadedSongsByPlayTimeAsc(): Flow<List<Song>>
-
-    @Query("UPDATE song SET isDownloaded = :downloaded, dateDownload = :date WHERE id = :songId")
-    suspend fun updateDownloadedInfo(
-        songId: String,
-        downloaded: Boolean,
-        date: LocalDateTime?,
-    )
-
     @Query("UPDATE song SET isCached = :cached WHERE id = :songId")
     suspend fun updateCachedInfo(
         songId: String,
@@ -769,10 +714,6 @@ interface SongDao {
     @Transaction
     @Query("SELECT * FROM song WHERE isUploaded = 1 AND inLibrary IS NOT NULL ORDER BY COALESCE(customTitle, title), id")
     fun uploadedSongsByNameAsc(): Flow<List<Song>>
-
-    @Transaction
-    @Query("SELECT * FROM song WHERE isEpisode = 1 AND isDownloaded = 1 ORDER BY dateDownload")
-    fun downloadedPodcastEpisodesByCreateDateAsc(): Flow<List<Song>>
 
     @Transaction
     @Query("SELECT * FROM song WHERE isEpisode = 1 AND inLibrary IS NOT NULL ORDER BY inLibrary DESC")
@@ -902,7 +843,6 @@ interface SongDao {
               inLibrary IS NOT NULL
               OR EXISTS (SELECT 1 FROM playlist_song_map m WHERE m.songId = song.id)
               OR liked = 1
-              OR isDownloaded = 1
               OR isCached = 1
               OR EXISTS (SELECT 1 FROM song_album_map sam JOIN album a ON a.id = sam.albumId
                          WHERE sam.songId = song.id AND a.bookmarkedAt IS NOT NULL)

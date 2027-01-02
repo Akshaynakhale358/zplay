@@ -57,7 +57,6 @@ import com.metrolist.shared.constants.AudioTrackPlaybackParamsKey
 import com.metrolist.shared.constants.AutoBackupEnabledKey
 import com.metrolist.shared.constants.AutoBackupFrequencyKey
 import com.metrolist.shared.constants.AutoBackupLastSuccessEpochKey
-import com.metrolist.shared.constants.AutoDownloadPlaylistAdditionsKey
 import com.metrolist.shared.constants.AutoInstallUpdatesKey
 import com.metrolist.shared.constants.AutoPureBlackKey
 import com.metrolist.shared.constants.AutomixMobileDataKey
@@ -92,7 +91,6 @@ import com.metrolist.shared.constants.DensityScaleKey
 import com.metrolist.shared.constants.DesktopLyricsPaneWidthKey
 import com.metrolist.shared.constants.DesktopQueuePaneWidthKey
 import com.metrolist.shared.constants.DesktopRenderBackendKey
-import com.metrolist.shared.constants.DesktopStoppedDownloadIdsJsonKey
 import com.metrolist.shared.constants.DesktopWindowPlacementKey
 import com.metrolist.shared.constants.DesktopWindowPositionKey
 import com.metrolist.shared.constants.DeviceConnectDefaultDeviceIdKey
@@ -105,9 +103,6 @@ import com.metrolist.shared.constants.DisableAnimatedArtworkOnMobileDataKey
 import com.metrolist.shared.constants.DisableBlurKey
 import com.metrolist.shared.constants.DiscordAlbumTemplateKey
 import com.metrolist.shared.constants.DiscordPendingAuthSessionKey
-import com.metrolist.shared.constants.DownloadQueueJsonKey
-import com.metrolist.shared.constants.DownloadedCollectionSortDirectionKey
-import com.metrolist.shared.constants.DownloadedCollectionSortKey
 import com.metrolist.shared.constants.EnableHapticFeedbackKey
 import com.metrolist.shared.constants.EnableLandscapeScalingKey
 import com.metrolist.shared.constants.EqualizerActiveProfileIdKey
@@ -142,7 +137,6 @@ import com.metrolist.shared.constants.IosCustomFontFileKey
 import com.metrolist.shared.constants.IosCustomFontNameKey
 import com.metrolist.shared.constants.IosCustomFontRevisionKey
 import com.metrolist.shared.constants.IosOnboardingCompleteKey
-import com.metrolist.shared.constants.KeepDownloadedPlaylistsJsonKey
 import com.metrolist.shared.constants.KeepPausedOnSongChangeKey
 import com.metrolist.shared.constants.KnownUploadIdsJsonKey
 import com.metrolist.shared.constants.LastFmArtistCacheJsonKey
@@ -189,8 +183,6 @@ import com.metrolist.shared.constants.MonochromePlayerControlsKey
 import com.metrolist.shared.constants.MultilineSongTitlesKey
 import com.metrolist.shared.constants.MusicMembershipKey
 import com.metrolist.shared.constants.MusicVideoCacheJsonKey
-import com.metrolist.shared.constants.MusicVideoPlaybackEnabledKey
-import com.metrolist.shared.constants.MusicVideoQualityKey
 import com.metrolist.shared.constants.OfflineModeKey
 import com.metrolist.shared.constants.PauseOnMuteKey
 import com.metrolist.shared.constants.PendingContinuePlaybackKey
@@ -938,7 +930,6 @@ class Settings(
     var ytmSync by preference(true)
     var queueYouTubeHistoryWhenOffline by preference(false)
     var queuedYouTubeHistoryJson by preference(QueuedYouTubeHistoryJsonKey, "")
-    var downloadQueueJson by preference(DownloadQueueJsonKey, "")
     var defaultOpenTab by preference(DefaultOpenTabKey, "HOME")
     var showBottomNavHome by preference(ShowBottomNavHomeKey, true)
     var showBottomNavSearch by preference(ShowBottomNavSearchKey, true)
@@ -947,7 +938,6 @@ class Settings(
     var speedDialSurprisePinned by preference(SpeedDialSurprisePinnedKey, false)
 
     var showLikedPlaylist by preference(true)
-    var showDownloadedPlaylist by preference(true)
     var showTopPlaylist by preference(true)
     var showUploadedPlaylist by preference(true)
     var showCachedPlaylist by preference(true)
@@ -956,13 +946,6 @@ class Settings(
     var maxSongCacheSize by preference(1024)
     var maxImageCacheSize by preference(512)
     var audioCacheLocation by preference("INTERNAL")
-    var downloadLocation by preference("INTERNAL")
-    var customDownloadPath by preference("")
-    var autoDownloadOnLike by preference(false)
-    var autoDownloadSavedCollections by preference(false)
-    var autoDownloadPlaylistAdditions by preference(AutoDownloadPlaylistAdditionsKey, false)
-    var keepDownloadedPlaylistsJson by preference(KeepDownloadedPlaylistsJsonKey, "")
-    var desktopStoppedDownloadIdsJson by preference(DesktopStoppedDownloadIdsJsonKey, "")
     var androidLastStorageAudit by preference(AndroidLastStorageAuditKey, 0L)
     var androidStorageAuditLocation by preference(AndroidStorageAuditLocationKey, "")
     var androidLastTrackedPlaylistSync by preference(AndroidLastTrackedPlaylistSyncKey, 0L)
@@ -1125,8 +1108,6 @@ class Settings(
     var animatedArtworkCacheSize by preference(AnimatedArtworkCacheSizeKey, 2048)
 
     var musicVideoCacheJson by preference(MusicVideoCacheJsonKey, "{}")
-    var musicVideoPlaybackEnabled by preference(MusicVideoPlaybackEnabledKey, true)
-    var musicVideoQuality by preference(MusicVideoQualityKey, MusicVideoQuality.AUTO)
     var youtubeCanvasQuality by preference(YouTubeCanvasQualityKey, MusicVideoQuality.P480)
 
     var libraryViewType by preference(LibraryViewType.LIST)
@@ -1168,8 +1149,6 @@ class Settings(
     fun cachedCollectionSorting(): SavedPlaylistCollectionSorting =
         playlistCollectionSorting("special:cached", cachedCollectionSort, cachedCollectionSortDirection)
 
-    var downloadedCollectionSort by preference(DownloadedCollectionSortKey, CollectionSort.NEWEST)
-    var downloadedCollectionSortDirection by preference(DownloadedCollectionSortDirectionKey, SortDirection.DESCENDING)
     private var collectionCoversJson by preference(CollectionCoversKey, "{}")
     val collectionCovers: Map<String, String> by derivedStateOf {
         runCatching { Json.decodeFromString<Map<String, String>>(collectionCoversJson) }.getOrDefault(emptyMap())
@@ -1186,7 +1165,7 @@ class Settings(
 
     private var playlistSongSortingsJson by preference(PlaylistSongSortingsKey, "{}")
     private var playlistCollectionSortingsJson by preference(PlaylistCollectionSortingsKey, "{}")
-    var visibleAutoPlaylists by preference("liked,downloaded,top,uploaded,cached")
+    var visibleAutoPlaylists by preference("liked,top,uploaded,cached")
     var likedSongsJson by preference("[]")
     var databaseLikesRecoveryVersion by preference(DatabaseLikesRecoveryVersionKey, 0)
     var likedSongsOrderCustomized by preference(LikedSongsOrderCustomizedKey, false)
@@ -1796,10 +1775,6 @@ class Settings(
                     "aiSlopBlocklistCache",
                     "aiSlopBlocklistUpdatedAt",
                     SpeedDialArtworkRefreshTimesKey,
-                    "customDownloadPath",
-                    DownloadQueueJsonKey,
-                    AutoDownloadPlaylistAdditionsKey,
-                    KeepDownloadedPlaylistsJsonKey,
                     MixedPlaylistsJsonKey,
                     AutomixMobileDataKey,
                     OfflineModeKey,

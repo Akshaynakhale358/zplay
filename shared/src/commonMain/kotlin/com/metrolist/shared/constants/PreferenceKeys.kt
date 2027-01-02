@@ -231,7 +231,6 @@ val AudioBoostDbKey = "audioBoostDb"
 
 val MusicVideoCacheJsonKey = "musicVideoCacheJson"
 val MusicVideoQualityKey = "musicVideoQuality"
-val MusicVideoPlaybackEnabledKey = "musicVideoPlaybackEnabled"
 val YouTubeCanvasQualityKey = "youtubeCanvasQuality"
 val CanvasContentOrderKey = "canvasContentOrder"
 val CanvasEnabledSourcesKey = "canvasEnabledSources"

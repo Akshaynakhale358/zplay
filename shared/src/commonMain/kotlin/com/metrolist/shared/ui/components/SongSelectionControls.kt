@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import com.metrolist.shared.model.SongItem
 import com.metrolist.shared.state.SongLikeState
-import com.metrolist.shared.ui.menu.MediaDownloadState
 import com.metrolist.shared.ui.menu.MediaMenuSheet
 import com.metrolist.shared.ui.menu.songSelectionMenuModel
 import com.metrolist.shared.ui.navigation.NavigationBackHandler
@@ -25,13 +24,11 @@ fun SongSelectionControls(
     onSelectAll: () -> Unit,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
-    onDownload: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onRemove: (() -> Unit)? = null,
     selectedSongs: List<SongItem> = emptyList(),
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
-    downloadState: MediaDownloadState = MediaDownloadState.NOT_DOWNLOADED,
     isGuest: Boolean = false,
     removeLabel: String? = null,
 ) {
@@ -53,7 +50,6 @@ fun SongSelectionControls(
                     songs = selectedSongs,
                     onDismiss = dismiss,
                     isGuest = isGuest,
-                    downloadState = downloadState,
                     onPlay = onPlay,
                     onShuffle = onShuffle,
                     onPlayNext = onPlayNext,
@@ -62,7 +58,6 @@ fun SongSelectionControls(
                         dismiss()
                         onAddToPlaylist()
                     },
-                    onDownload = onDownload,
                     onRemove = onRemove,
                     removeLabel = removeLabel,
                     onLikeAll = {

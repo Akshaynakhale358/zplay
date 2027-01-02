@@ -10,7 +10,6 @@ import android.os.SystemClock
 import android.widget.Toast
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.media3.common.Player
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.deviceconnect.toDeviceConnectRepeatMode
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
@@ -49,7 +48,6 @@ import com.metrolist.shared.playback.isRecommendedQueueSource
 import com.metrolist.shared.playback.queuePlaylist
 import com.metrolist.shared.playback.randomShuffleStartIndex
 import com.metrolist.shared.playback.shouldPlayAfterSongChange
-import com.metrolist.shared.settings.MusicVideoQuality
 import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTubeRepository
@@ -332,15 +330,10 @@ class PlayerConnection(
     private val _queueChips = MutableStateFlow<List<RadioQueueChip>>(emptyList())
     override val queueChips: StateFlow<List<RadioQueueChip>> = _queueChips.asStateFlow()
 
-    private val _isVideoModeActive = MutableStateFlow(false)
-    override val isVideoModeActive: StateFlow<Boolean> = _isVideoModeActive.asStateFlow()
 
-    private val _isVideoModeResolving = MutableStateFlow(false)
-    override val isVideoModeResolving: StateFlow<Boolean> = _isVideoModeResolving.asStateFlow()
 
     private val _currentPlaybackResource = MutableStateFlow<PlaybackResource?>(null)
     override val currentPlaybackResource: StateFlow<PlaybackResource?> = _currentPlaybackResource.asStateFlow()
-    override val videoPlaybackResource: StateFlow<PlaybackResource?> = currentPlaybackResource
 
     private val _loadError = MutableStateFlow<String?>(null)
     val loadError: StateFlow<String?> = _loadError.asStateFlow()
@@ -348,8 +341,6 @@ class PlayerConnection(
     private val crossfadeStateValue = MutableStateFlow<AndroidCrossfadeState?>(null)
     internal val crossfadeState: StateFlow<AndroidCrossfadeState?> = crossfadeStateValue.asStateFlow()
 
-    private val _isVideoViewerVisible = MutableStateFlow(Settings.shared.videoViewerVisible)
-    override val isVideoViewerVisible: StateFlow<Boolean> = _isVideoViewerVisible.asStateFlow()
 
     private val _sleepTimerState = MutableStateFlow(SleepTimerState())
     override val sleepTimerState: StateFlow<SleepTimerState> = _sleepTimerState.asStateFlow()
@@ -359,9 +350,6 @@ class PlayerConnection(
 
     private val _castState = MutableStateFlow(CastState())
     override val castState: StateFlow<CastState> = _castState.asStateFlow()
-
-    val videoPlayer: Player?
-        get() = musicService?.media3Player
 
     val audioSessionId: Int
         get() = musicService?.player?.getAudioSessionId() ?: 0
@@ -797,21 +785,6 @@ class PlayerConnection(
             }
         }
         scope.launch {
-            service.isVideoModeActive.collect {
-                _isVideoModeActive.value = it
-                updateProgress()
-            }
-        }
-        scope.launch {
-            service.isVideoModeResolving.collect { _isVideoModeResolving.value = it }
-        }
-        scope.launch {
-            service.isVideoViewerVisible.collect {
-                _isVideoViewerVisible.value = it
-                updateProgress()
-            }
-        }
-        scope.launch {
             service.sleepTimerController.state.collect { _sleepTimerState.value = it }
         }
     }
@@ -826,12 +799,9 @@ class PlayerConnection(
         val dur = _duration.value
         if (dur > 0) {
             _progress.value = (_currentPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
-            val inVideoMode = _isVideoModeActive.value || _isVideoViewerVisible.value
             val buffered = (_bufferedPosition.value.toFloat() / dur.toFloat()).coerceIn(0f, 1f)
             _bufferedProgress.value =
                 when {
-                    inVideoMode -> buffered
-
                     // A cast receiver streams on its own, so this phone's buffer and stored audio say nothing about it.
                     _castState.value.isConnected -> 0f
 
@@ -849,7 +819,6 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
-        startVideo: Boolean = false,
     ) {
         Settings.shared.pendingContinuePlayback = false
         if (song.isUnavailable) return
@@ -871,7 +840,7 @@ class PlayerConnection(
         ) {
             return
         }
-        playWhenConnected(generation) { playSongInternal(song, url, startPositionMs, startVideo) }
+        playWhenConnected(generation) { playSongInternal(song, url, startPositionMs) }
     }
 
     private fun localSongChangeStartsPlayback(sessionPlaying: Boolean? = null): Boolean =
@@ -886,14 +855,12 @@ class PlayerConnection(
         song: SongItem,
         url: String,
         startPositionMs: Long = 0L,
-        startVideo: Boolean = false,
     ) {
         if (url.isBlank() && song.startsRadio) {
             musicService?.playSongRadio(
                 song,
                 startPositionMs = startPositionMs,
                 startPlaying = localSongChangeStartsPlayback(),
-                startVideo = startVideo,
             )
         } else if (url.isBlank()) {
             musicService?.playQueue(
@@ -901,7 +868,6 @@ class PlayerConnection(
                 finite = true,
                 startPositionMs = startPositionMs,
                 startPlaying = localSongChangeStartsPlayback(),
-                startVideo = startVideo,
             )
         } else {
             musicService?.player?.play(song, url, startPlaying = localSongChangeStartsPlayback())
@@ -1034,7 +1000,6 @@ class PlayerConnection(
                             queueTitle = title,
                             finite = true,
                             playlistPage = page,
-                            startVideo = false,
                             mixingOrigin = playlistId,
                         )
                     }
@@ -1067,7 +1032,6 @@ class PlayerConnection(
             shuffleModeEnabled = true,
             playlistPage = playlistPage,
             songsOnly = songsOnly,
-            startVideo = false,
         )
     }
 
@@ -1079,7 +1043,6 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean? = null,
         playlistPage: PlaylistPage? = null,
         songsOnly: Boolean = false,
-        startVideo: Boolean = false,
         mixingOrigin: String? = null,
     ) {
         Settings.shared.pendingContinuePlayback = false
@@ -1094,7 +1057,6 @@ class PlayerConnection(
                     shuffleModeEnabled,
                     playlistPage,
                     songsOnly,
-                    startVideo,
                     mixingOrigin,
                 )
             }
@@ -1111,7 +1073,6 @@ class PlayerConnection(
                 shuffleModeEnabled,
                 playlistPage,
                 songsOnly,
-                startVideo,
                 mixingOrigin = mixingOrigin,
             )
         }
@@ -1134,7 +1095,6 @@ class PlayerConnection(
                 shuffleModeEnabled = shuffle,
                 playlistPage = null,
                 songsOnly = false,
-                startVideo = false,
                 startPlaying = true,
             )
         }
@@ -1149,7 +1109,6 @@ class PlayerConnection(
         shuffleModeEnabled: Boolean?,
         playlistPage: PlaylistPage?,
         songsOnly: Boolean,
-        startVideo: Boolean,
         startPlaying: Boolean? = null,
         mixingOrigin: String? = null,
     ) {
@@ -1177,7 +1136,6 @@ class PlayerConnection(
                                 finite,
                                 shuffleModeEnabled,
                                 songsOnly = songsOnly,
-                                startVideo = startVideo,
                                 mixingOrigin = mixingOrigin,
                             )
                         }
@@ -1216,7 +1174,6 @@ class PlayerConnection(
             songsOnly = songsOnly,
             startPlaying = startPlaying ?: localSongChangeStartsPlayback(),
             mixingOrigin = mixingOrigin,
-            startVideo = startVideo,
             castAutoplay = startPlaying,
         )
     }
@@ -1737,18 +1694,6 @@ class PlayerConnection(
         playNext: Boolean,
     ) = addToQueue(listOf(song), playNext)
 
-    fun addDownloadedAlbumToQueue(
-        songs: List<SongItem>,
-        downloadedSongIds: Set<String>,
-        playNext: Boolean = false,
-    ) {
-        if (deferUntilConnected { addDownloadedAlbumToQueue(songs, downloadedSongIds, playNext) }) return
-        val remotePlayback =
-            _castState.value.isConnected || AndroidListenTogetherManager.currentManager?.hasActiveOrPendingRoom == true ||
-                AndroidDeviceConnect.manager.remote.willStartRemotePlayback
-        addToQueue(downloadedAlbumQueueSongs(songs, downloadedSongIds, remotePlayback), playNext)
-    }
-
     fun addToQueue(
         songs: List<SongItem>,
         playNext: Boolean = false,
@@ -1980,20 +1925,7 @@ class PlayerConnection(
 
     fun getCurrentPlaybackResource(): PlaybackResource? = _currentPlaybackResource.value
 
-    override fun changeMusicVideoResolution(quality: MusicVideoQuality) {
-        if (deferUntilConnected { changeMusicVideoResolution(quality) }) return
-        musicService?.changeMusicVideoResolution(quality)
-    }
 
-    override fun toggleVideoMode() {
-        if (deferUntilConnected { toggleVideoMode() }) return
-        musicService?.toggleVideoMode()
-    }
-
-    override fun setVideoMode(wantVideo: Boolean) {
-        if (deferUntilConnected { setVideoMode(wantVideo) }) return
-        musicService?.setVideoMode(wantVideo)
-    }
 
     fun stop() {
         val generation = reserveExplicitPlaybackGeneration()

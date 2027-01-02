@@ -32,7 +32,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,13 +46,10 @@ import com.metrolist.android.LocalPlaylistAdder
 import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.listentogether.AndroidListenTogetherManager
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.ui.component.AdaptiveModalBottomSheet
-import com.metrolist.android.ui.download.rememberDownloadPermissionGate
 import com.metrolist.android.ui.menu.SongMenu
 import com.metrolist.android.ui.screens.PlayerDeviceConnectSheet
 import com.metrolist.android.ui.theme.SystemBarAppearance
-import com.metrolist.android.ui.utils.downloadAllWithToast
 import com.metrolist.android.utils.launchSafely
 import com.metrolist.android.utils.readBoundedBytes
 import com.metrolist.android.utils.shareImage
@@ -63,7 +59,6 @@ import com.metrolist.shared.api.artwork.YouTubeCanvasClip
 import com.metrolist.shared.api.lyrics.LyricsUtils
 import com.metrolist.shared.api.lyrics.MAX_LYRICS_FILE_BYTES
 import com.metrolist.shared.db.MusicDatabase
-import com.metrolist.shared.db.entities.KIND_DOWNLOAD
 import com.metrolist.shared.generated.resources.Res
 import com.metrolist.shared.generated.resources.cast_permission_required
 import com.metrolist.shared.generated.resources.copied
@@ -93,7 +88,6 @@ import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import timber.log.Timber
-import com.metrolist.android.ui.components.AnimatedCoverVideo as AndroidAnimatedCoverVideo
 import com.metrolist.android.ui.menu.PlayerMenu as AndroidPlayerMenu
 import com.metrolist.android.ui.menu.SongDetailsSheet as AndroidSongDetailsSheet
 import com.metrolist.shared.ui.menu.LyricsMenu as SharedLyricsMenu
@@ -104,7 +98,6 @@ class AndroidPlayerPlatform(
     private val playerConnection: PlayerConnection,
     private val listenTogetherManager: ListenTogetherManager?,
 ) : PlayerPlatform {
-    override val supportsVideoPlayback = true
     override val supportsCasting = true
 
     @Composable
@@ -233,29 +226,6 @@ class AndroidPlayerPlatform(
         }
     }
 
-    @Composable
-    override fun MusicVideoSurface(
-        modifier: Modifier,
-        cornerRadius: Dp,
-        fillContainer: Boolean,
-        showControls: Boolean,
-        onFullscreenClick: (() -> Unit)?,
-        showPlaceholder: Boolean,
-    ) {
-        val isConnected by playerConnection.isConnected.collectAsState()
-        val song by playerConnection.currentSong.collectAsState()
-        MusicVideoSurface(
-            player = if (isConnected) playerConnection.videoPlayer else null,
-            artworkUrl = song?.previewThumbnailUrl,
-            modifier = modifier,
-            cornerRadius = cornerRadius,
-            fillContainer = fillContainer,
-            cropVideoToFill = false,
-            showControls = showControls,
-            showPlaceholder = showPlaceholder,
-            onFullscreenClick = onFullscreenClick,
-        )
-    }
 
     override fun canvasCacheKey(
         songId: String,
@@ -277,20 +247,7 @@ class AndroidPlayerPlatform(
         onReadyChanged: ((Boolean) -> Unit)?,
         onFrame: ((ImageBitmap?) -> Unit)?,
         modifier: Modifier,
-    ) = AndroidAnimatedCoverVideo(
-        url = url,
-        modifier = modifier,
-        headers = headers,
-        playbackResource = playbackResource,
-        cacheKey = cacheKey,
-        playing = playing,
-        clips = clips,
-        cropLetterbox = cropLetterbox,
-        dataSourceFactory = remember(videoBytes) { videoBytes?.let { bytes -> DataSource.Factory { ByteArrayDataSource(bytes) } } },
-        onError = onError,
-        onReadyChanged = onReadyChanged,
-        onFrame = onFrame,
-    )
+    ) = Unit
 
     @Composable
     override fun PlayerMenu(
@@ -482,27 +439,6 @@ class AndroidPlayerPlatform(
     )
 
     @Composable
-    override fun downloadedSongIds(): Set<String> {
-        val database: MusicDatabase = koinInject()
-        val downloaded by remember(database) { database.dao().cachedAudioByKind(KIND_DOWNLOAD) }.collectAsState(initial = emptyList())
-        return remember(downloaded) { downloaded.mapTo(mutableSetOf()) { it.songId } }
-    }
-
-    @Composable
-    override fun rememberSongDownloader(): (List<SongItem>) -> Unit {
-        val context = LocalContext.current
-        val resources = LocalResources.current
-        val downloadManager: SongDownloadManager = koinInject()
-        val requireDownloadNotifications = rememberDownloadPermissionGate()
-        val coroutineScope = rememberCoroutineScope()
-        return { songs ->
-            requireDownloadNotifications {
-                coroutineScope.launch { downloadManager.downloadAllWithToast(context, songs) }
-            }
-        }
-    }
-
-    @Composable
     override fun rememberPlaylistAdder(): (List<SongItem>) -> Unit = LocalPlaylistAdder.current
 
     @Composable
@@ -519,7 +455,6 @@ class AndroidPlayerPlatform(
         onGoToArtist: (String) -> Unit,
         onShare: () -> Unit,
         onAltShare: (() -> Unit)?,
-        onDownload: () -> Unit,
         onNavigateToListenTogether: () -> Unit,
     ) {
         SongMenu(

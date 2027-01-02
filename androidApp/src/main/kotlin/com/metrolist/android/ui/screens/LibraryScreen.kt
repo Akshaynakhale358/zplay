@@ -247,10 +247,6 @@ fun LibraryScreen(
                         LibraryFilter.PODCASTS
                     }
 
-                    LibraryFilterType.DOWNLOADED -> {
-                        LibraryFilter.DOWNLOADED
-                    }
-
                     LibraryFilterType.LIKED -> {
                         LibraryFilter.LIKED
                     }
@@ -375,14 +371,6 @@ fun LibraryScreen(
                     }
                 }
 
-                "downloaded" -> {
-                    database
-                        .dao()
-                        .downloadedSongsByCreateDateAsc()
-                        .first()
-                        .map { it.toSongItem() }
-                }
-
                 "cached" -> {
                     loadOrderedCachedSongs(database)
                 }
@@ -480,7 +468,6 @@ fun LibraryScreen(
                 LibraryFilter.ARTISTS -> LibraryFilterType.ARTISTS
                 LibraryFilter.ALBUMS -> LibraryFilterType.ALBUMS
                 LibraryFilter.PODCASTS -> LibraryFilterType.PODCASTS
-                LibraryFilter.DOWNLOADED -> LibraryFilterType.DOWNLOADED
                 LibraryFilter.LIKED -> LibraryFilterType.LIKED
             }
     }
@@ -526,9 +513,6 @@ fun LibraryScreen(
                     items = uiState.items,
                     albumItems = uiState.albums,
                     artistItems = uiState.artists,
-                    downloadedItems = uiState.downloadedSongs,
-                    downloadedAlbums = uiState.downloadedAlbums,
-                    downloadedCollectionSongIds = uiState.downloadedCollectionSongIds,
                     autoPlaylists = autoPlaylists,
                     hiddenItemKeys = hiddenItemKeys,
                     isLoading = uiState.isLoading,

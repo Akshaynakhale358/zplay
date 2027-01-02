@@ -37,8 +37,6 @@ import com.metrolist.android.deviceconnect.AndroidDeviceConnect
 import com.metrolist.android.di.appModule
 import com.metrolist.android.locale.AppLocale
 import com.metrolist.android.onboarding.LegacyInstallMigration
-import com.metrolist.android.onboarding.OnboardingManager
-import com.metrolist.android.onboarding.shouldApplyTvContinuePlaybackDefault
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.MusicService
 import com.metrolist.android.playback.PlayerConnection
@@ -54,7 +52,6 @@ import com.metrolist.android.utils.IconUtils
 import com.metrolist.android.utils.SentryManager
 import com.metrolist.android.utils.createAppImageLoader
 import com.metrolist.android.utils.isAndroidCrashReportingAvailable
-import com.metrolist.android.utils.isAndroidTv
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.RecognizerWidgetReceiver
 import com.metrolist.android.widget.RecognizerWidgets
@@ -74,7 +71,6 @@ import com.metrolist.shared.network.cancelCallsInOfflineMode
 import com.metrolist.shared.playlist.PendingPlaylistAdds
 import com.metrolist.shared.scrobble.ScrobbleSessions
 import com.metrolist.shared.settings.BlockedContent
-import com.metrolist.shared.settings.ResumeOnOpenMode
 import com.metrolist.shared.settings.Settings
 import com.metrolist.shared.state.GlobalYouTube
 import com.metrolist.shared.state.SongLikeState
@@ -131,8 +127,6 @@ class App :
 
     val playbackNetworkMonitor by lazy { GlobalPlaybackNetworkMonitor(this) }
 
-    lateinit var onboardingManager: OnboardingManager
-        private set
     lateinit var legacyInstallMigration: LegacyInstallMigration
         private set
 
@@ -236,7 +230,7 @@ class App :
                             AppUpdateManager.ensureNotificationChannel(this@App)
                             AndroidPlaylistImportNotifier.ensureChannel(this@App)
                             // Open Room under startup recovery before background observers race to configure the journal.
-                            if (onboardingManager.isComplete) get<MusicDatabase>().useReaderConnection { }
+                            get<MusicDatabase>().useReaderConnection { }
                             Snapshot.withMutableSnapshot {
                                 migrateLegacyEqualizerProfiles()
                                 EqualizerProfiles.ensureDefaultProfile()
@@ -246,7 +240,7 @@ class App :
                             Snapshot.withMutableSnapshot { SongLikeState.initialize() }
                             AuthManager().restorePersistedSession()
                         }
-                        if (onboardingManager.isComplete) startDatabaseDependentServices()
+                        startDatabaseDependentServices()
                     },
                 )
                 restoringBackup = false
@@ -363,7 +357,6 @@ class App :
         Timber.tag(TAG).d("Koin init complete elapsed=%dms", SystemClock.elapsedRealtime() - koinStart)
         get<ClientHealthTracker>()
         hadLegacyInstallationAtStartup = legacyInstallation
-        onboardingManager = OnboardingManager(this, hadLegacyInstallationAtStartup)
         if (hadLegacyInstallationAtStartup) {
             Settings.shared.migrateLegacyV13AccountSettings()
             // A cold MusicService bind may already have loaded the accounts before the migration ran.
@@ -389,9 +382,8 @@ class App :
         LastFM.initialize(SharedBuildConfig.LASTFM_API_KEY, SharedBuildConfig.LASTFM_SECRET)
         LastFM.renderedPageLoader = LastFmGalleryBrowser::load
         AppLocale.sync(this)
-        applyTvContinuePlaybackDefault()
-        setPlaybackServicesEnabled(onboardingManager.isComplete)
-        if (onboardingManager.isComplete) SentryManager.initialize(this)
+        setPlaybackServicesEnabled(true)
+        SentryManager.initialize(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
@@ -464,30 +456,6 @@ class App :
         }
     }
 
-    private fun applyTvContinuePlaybackDefault() {
-        val preferences = getSharedPreferences("metrolist_onboarding", MODE_PRIVATE)
-        val applied = preferences.getBoolean("tv_continue_playback_default_v1", false)
-        if (
-            shouldApplyTvContinuePlaybackDefault(
-                isTv = { isAndroidTv() },
-                hasLegacyInstallation = hadLegacyInstallationAtStartup,
-                onboardingComplete = onboardingManager.isComplete,
-                migrationApplied = applied,
-            )
-        ) {
-            Settings.shared.resumeOnOpenMode = ResumeOnOpenMode.ASK
-            preferences.edit { putBoolean("tv_continue_playback_default_v1", true) }
-        }
-    }
-
-    fun completeOnboarding(sendCrashReports: Boolean) {
-        if (isAndroidCrashReportingAvailable()) Settings.shared.sentryEnabled = sendCrashReports
-        onboardingManager.complete()
-        setPlaybackServicesEnabled(true)
-        SentryManager.initialize(this)
-        startDatabaseDependentServices()
-    }
-
     private fun setPlaybackServicesEnabled(enabled: Boolean) {
         val state =
             if (enabled) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
@@ -508,9 +476,6 @@ class App :
     }
 
     private fun startDatabaseDependentServices() {
-        Settings.shared.autoDownloadOnLike = false
-        Settings.shared.autoDownloadSavedCollections = false
-        Settings.shared.autoDownloadPlaylistAdditions = false
         get<CoroutineScope>().launch(Dispatchers.IO) {
             SongLikeState.recoverDatabaseLikes(get<MusicDatabase>())
         }
@@ -535,16 +500,8 @@ class App :
         SongMetadataState.bind(get<MusicDatabase>(), get<CoroutineScope>())
         PendingPlaylistAdds.bind(get<MusicDatabase>(), get<CoroutineScope>())
         get<CoroutineScope>().launch {
-            PlaybackNetworkStateStore.state
-                .map { it.connected }
-                .distinctUntilChanged()
-                .collectLatest { connected ->
-                    if (connected) get<AudioCacheManager>().repairDownloadedArtwork()
-                }
-        }
-        get<CoroutineScope>().launch {
             val settings = Settings.shared
-            val location = Json.encodeToString(listOf(settings.audioCacheLocation, settings.downloadLocation, settings.customDownloadPath))
+            val location = settings.audioCacheLocation
             val now = System.currentTimeMillis()
             if (get<AudioCacheManager>().needsLegacyAudioImport() ||
                 startupMaintenanceDue(settings.androidLastStorageAudit, now, STORAGE_AUDIT_INTERVAL_MS) ||

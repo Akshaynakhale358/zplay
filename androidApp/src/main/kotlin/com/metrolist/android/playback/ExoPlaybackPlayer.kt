@@ -2159,7 +2159,7 @@ class ExoPlaybackPlayer(
                 details =
                     mapOf(
                         "queueSongId" to queueSongId,
-                        "audioVideoId" to (resource.sabrBootstrap?.videoId ?: resource.musicVideoId ?: resource.videoId),
+                        "audioVideoId" to (resource.sabrBootstrap?.videoId ?: resource.videoId),
                         "currentPlaybackInstanceId" to expectedCurrentPlaybackInstanceId.toString(),
                         "playbackPositionMs" to positionMs.toString(),
                     ),
@@ -3311,7 +3311,7 @@ class ExoPlaybackPlayer(
                         "queueSongId" to (queueSongAtPreparation?.id ?: "none"),
                         "targetSongId" to song.id,
                         "audioVideoId" to (
-                            preparedResource.sabrBootstrap?.videoId ?: preparedResource.musicVideoId ?: preparedResource.videoId
+                            preparedResource.sabrBootstrap?.videoId ?: preparedResource.videoId
                         ),
                         "previousResourceId" to (currentResource?.videoId ?: "none"),
                         "previousPlaybackInstanceId" to previousInstance.toString(),
@@ -5056,7 +5056,7 @@ private fun surfaceName(surface: Any?): String =
     surface?.let { "${it::class.java.simpleName}@${Integer.toHexString(System.identityHashCode(it))}" } ?: "none"
 
 private fun resourceSummary(resource: PlaybackResource): String =
-    "client=${resource.clientName} profile=${resource.profileId} musicVideoId=${resource.musicVideoId} " +
+    "client=${resource.clientName} profile=${resource.profileId} " +
         "audioItag=${resource.itag} audioMime=${resource.mimeType} audioCodec=${resource.codecs} audioBitrate=${resource.bitrate} " +
         "hasVideo=${resource.hasVideo} directVideo=${resource.hasDirectVideo} sabrVideo=${resource.hasSabrVideo} " +
         "videoItag=${resource.videoItag} videoMime=${resource.videoMimeType} videoCodec=${resource.videoCodecs} " +

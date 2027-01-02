@@ -10,7 +10,6 @@ import coil3.imageLoader
 import com.metrolist.android.playback.AudioCacheManager
 import com.metrolist.android.playback.ExoPlaybackBenchmarkPlayer
 import com.metrolist.android.playback.PlayerConnection
-import com.metrolist.android.playback.SongDownloadManager
 import com.metrolist.android.widget.MetrolistWidgetManager
 import com.metrolist.android.widget.PlaylistWidgetManager
 import com.metrolist.innertubex.InnerTube
@@ -21,7 +20,6 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.YtConfigParserImpl
 import com.metrolist.innertubex.extraction.strategy.ContentAwareFallbackStrategy
 import com.metrolist.shared.api.YouTubeRepository
-import com.metrolist.shared.api.musicvideo.MusicVideoResolver
 import com.metrolist.shared.db.MusicDatabase
 import com.metrolist.shared.db.daos.DatabaseDao
 import com.metrolist.shared.db.entities.toSongItem
@@ -67,14 +65,6 @@ fun appModule(beforeDatabaseOpen: () -> Unit) =
             }
         }
 
-        single<SongDownloadManager> {
-            SongDownloadManager(
-                context = androidContext(),
-                audioCacheManager = get(),
-                database = get(),
-            )
-        }
-
         single<ImageLoader> {
             androidContext().imageLoader
         }
@@ -107,7 +97,6 @@ fun appModule(beforeDatabaseOpen: () -> Unit) =
             val innerTube = get<InnerTube>()
             val tokenProvider = get<TokenProvider>()
             val cipherService = get<YouTubeCipherService>()
-            val musicVideoResolver = get<MusicVideoResolver>()
             PlaybackBenchmarkRunner(
                 environmentFor = { anonymousSession ->
                     val benchmarkHealthTracker = ClientHealthTracker(persistenceEnabled = false)
@@ -141,7 +130,6 @@ fun appModule(beforeDatabaseOpen: () -> Unit) =
                                 tokenProvider = tokenProvider,
                                 clientHealthTracker = benchmarkHealthTracker,
                                 playerConfigRefresh = { cipherService.refreshAfterStreamRejection() },
-                                musicVideoResolver = musicVideoResolver,
                             )
                         },
                     )
