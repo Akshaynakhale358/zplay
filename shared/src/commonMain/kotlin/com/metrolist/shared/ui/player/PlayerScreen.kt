@@ -1803,7 +1803,7 @@ fun PlayerScreen(
                                 ),
                             )
                         }
-                        if (!isListenTogetherGuest && platform.supportsCasting && Settings.shared.isPlayerCastButtonVisible) {
+                        if (!isListenTogetherGuest && platform.supportsCasting && false) {
                             add(
                                 PlayerMenuAction(
                                     icon = if (castState.isConnected) MetrolistIcons.Filled.Cast else MetrolistIcons.Outlined.Cast,
@@ -2701,7 +2701,7 @@ fun PlayerScreen(
                                                         verticalAlignment = Alignment.CenterVertically,
                                                     ) {
                                                         if (!isTv && !isListenTogetherGuest && platform.supportsCasting &&
-                                                            Settings.shared.isPlayerCastButtonVisible
+                                                            false
                                                         ) {
                                                             FilledIconButton(
                                                                 onClick = {
@@ -3519,7 +3519,7 @@ fun PlayerScreen(
                                                         !isTv &&
                                                         !isListenTogetherGuest &&
                                                         platform.supportsCasting &&
-                                                        Settings.shared.isPlayerCastButtonVisible
+                                                        false
                                                     ) {
                                                         {
                                                             hapticManager.perform(HapticEvent.PRESS)
